@@ -308,6 +308,7 @@ const Project$json = {
     },
     {'1': 'preview_kind', '3': 24, '4': 1, '5': 9, '10': 'previewKind'},
     {'1': 'preview_running', '3': 25, '4': 1, '5': 8, '10': 'previewRunning'},
+    {'1': 'web_app', '3': 26, '4': 1, '5': 8, '10': 'webApp'},
   ],
 };
 
@@ -332,7 +333,8 @@ final $typed_data.Uint8List projectDescriptor = $convert.base64Decode(
     'X3RvX3RoaXNfcGhvbmUYFSABKAhSE2RlbGl2ZXJzVG9UaGlzUGhvbmUSLAoSYWdlbnRfcHVzaF'
     '9hbGxvd2VkGBYgASgIUhBhZ2VudFB1c2hBbGxvd2VkEisKEXByZXZpZXdfYXZhaWxhYmxlGBcg'
     'ASgIUhBwcmV2aWV3QXZhaWxhYmxlEiEKDHByZXZpZXdfa2luZBgYIAEoCVILcHJldmlld0tpbm'
-    'QSJwoPcHJldmlld19ydW5uaW5nGBkgASgIUg5wcmV2aWV3UnVubmluZw==');
+    'QSJwoPcHJldmlld19ydW5uaW5nGBkgASgIUg5wcmV2aWV3UnVubmluZxIXCgd3ZWJfYXBwGBog'
+    'ASgIUgZ3ZWJBcHA=');
 
 @$core.Deprecated('Use secretRotationDescriptor instead')
 const SecretRotation$json = {
@@ -662,6 +664,7 @@ const PreviewEvent$json = {
     {'1': 'reload', '3': 4, '4': 1, '5': 8, '10': 'reload'},
     {'1': 'message', '3': 5, '4': 1, '5': 9, '10': 'message'},
     {'1': 'pinned_tls', '3': 6, '4': 1, '5': 8, '10': 'pinnedTls'},
+    {'1': 'build_failed', '3': 7, '4': 1, '5': 8, '10': 'buildFailed'},
   ],
 };
 
@@ -670,7 +673,8 @@ final $typed_data.Uint8List previewEventDescriptor = $convert.base64Decode(
     'CgxQcmV2aWV3RXZlbnQSMwoFc3RhdGUYASABKA4yHS5yZW1vdGV0ZXN0ZXIudjEuUHJldmlld1'
     'N0YXRlUgVzdGF0ZRIQCgN1cmwYAiABKAlSA3VybBIZCghsb2dfbGluZRgDIAEoCVIHbG9nTGlu'
     'ZRIWCgZyZWxvYWQYBCABKAhSBnJlbG9hZBIYCgdtZXNzYWdlGAUgASgJUgdtZXNzYWdlEh0KCn'
-    'Bpbm5lZF90bHMYBiABKAhSCXBpbm5lZFRscw==');
+    'Bpbm5lZF90bHMYBiABKAhSCXBpbm5lZFRscxIhCgxidWlsZF9mYWlsZWQYByABKAhSC2J1aWxk'
+    'RmFpbGVk');
 
 @$core.Deprecated('Use previewIssueDescriptor instead')
 const PreviewIssue$json = {

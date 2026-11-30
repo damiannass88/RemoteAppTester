@@ -151,6 +151,7 @@ message Project {
   bool preview_available = 23;     // host zna komendę uruchomienia i opcja projektu pozwala na podgląd
   string preview_kind = 24;        // rozpoznana technologia (np. „ASP.NET”, „Node”), tylko do wyświetlenia
   bool preview_running = 25;       // podgląd działa (albo startuje)
+  bool web_app = 26;               // aplikacja web bez instalki APK: na telefonie podgląd strony zamiast instalacji
 }
 
 message SecretRotation {
@@ -280,6 +281,7 @@ message PreviewEvent {
   bool reload = 4;         // odśwież stronę (zmiany w projekcie)
   string message = 5;
   bool pinned_tls = 6;     // true = certyfikat hosta z parowania (sprawdź odcisk), false = publiczny HTTPS Tailscale
+  bool build_failed = 7;   // kompilacja nie powiodła się; serwer czeka na zmianę pliku (np. dotnet watch)
 }
 
 message PreviewIssue {

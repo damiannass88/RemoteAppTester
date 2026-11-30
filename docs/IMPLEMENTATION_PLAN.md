@@ -282,6 +282,23 @@ dostępnej tylko dla RemoteAppTestera, a w folderze plik z wytycznymi dla agent�
       dla instalacji bez terminala); licencja MIT w metadanych aplikacji Windows; poradnik, VPS i prompty
       także po angielsku (`docs/en/`); publiczne repozytorium `damiannass88/RemoteAppTester`.
 
+## 0.7.0 — aplikacje web na telefonie, instalacja „pytaj” domyślnie
+
+- [x] Projekt web bez receptury APK (ASP.NET, Node, PHP…) jest rozpoznawany jako aplikacja web
+      (`Project.web_app`): na telefonie „Otwórz stronę” / „Przebuduj i uruchom od nowa” zamiast
+      „Zbuduj i zainstaluj”, bez kart builda i opcji instalki; na liście „Strona ASP.NET · strona działa”;
+      `rt ls` i okno Windows pokazują typ „Web (ASP.NET)”.
+- [x] Podgląd rozpoznaje nieudaną kompilację (`dotnet watch` „Waiting for a file to change”, błędy
+      `error CS…/RZ…`): `PreviewEvent.build_failed`, błędy na czerwono, bez limitu 5 min (serwer czeka na
+      poprawkę), restart z telefonu; po zerwaniu połączenia (zmiana Wi-Fi ↔ LTE) telefon łączy się sam.
+- [x] Agent AI: `rt sg --build --wait` w projekcie web uruchamia/restartuje podgląd i zwraca wynik
+      kompilacji (`log_tail` z błędami) zamiast budować APK; wytyczne `REMOTEAPPTESTER.md`/`CLAUDE.md`
+      w wersji web; brakujący `REMOTEAPPTESTER.md` odtwarzany co minutę; `rt sg` poza przypisanym
+      folderem wskazuje folder w `/srv/remoteapptester/projects`.
+- [x] Telefon: ustawienie „Instaluj nowe wersje automatycznie” dla wszystkich projektów, domyślnie
+      wyłączone (pytaj) — pasek o zgodzie Androida tylko przy włączonej automatycznej instalacji.
+- [x] `rt s` przy działającej usłudze: czytelny komunikat zamiast wyjątku; `rt -v`; węższa pomoc `rt`.
+
 ## Faza 6 — Kolejne technologie
 
 - [ ] React Native (bundle w APK debug, bez Metro), Capacitor (`npx cap sync` + Gradle).

@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:remotetester_host/generated/remote_tester.pb.dart';
+import 'package:remotetester_host/preview/preview_manager.dart';
 import 'package:remotetester_host/project/agent_guide.dart';
 import 'package:remotetester_host/project/templates.dart';
 import 'package:remotetester_host/store/project_store.dart';
@@ -88,7 +89,7 @@ class _ProjectTile extends StatelessWidget {
       subtitle: Text(
         active != null
             ? (active.started ? tr('Buduje: {0}', [active.profile.name]) : tr('W kolejce'))
-            : '${tr(kindName(project.kind))} · ${project.profile()?.name ?? '—'}',
+            : _typeLine(project),
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Row(
@@ -242,3 +243,10 @@ Widget phaseIcon(BuildPhase? phase) => switch (phase) {
       BuildPhase.CANCELLED => const Icon(Icons.cancel, color: Colors.grey),
       _ => const Icon(Icons.folder_outlined),
     };
+
+/// Typ projektu i wariant; aplikacja web (bez instalki APK) — technologia podglądu.
+String _typeLine(ProjectRecord project) {
+  final recipe = project.directory.existsSync() ? previewRecipeFor(project) : null;
+  if (isWebApp(project, recipe: recipe)) return tr('Strona {0} · podgląd na telefonie', [recipe!.kind]);
+  return '${tr(kindName(project.kind))} · ${project.profile()?.name ?? '—'}';
+}

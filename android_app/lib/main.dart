@@ -5,6 +5,7 @@ import 'delivery/delivery_service.dart';
 import 'net/agent_client.dart';
 import 'net/friendly_errors.dart';
 import 'settings/agent_settings.dart';
+import 'settings/install_prefs.dart';
 import 'settings/sounds.dart';
 import 'security/app_lock.dart';
 import 'ui/app_lock_gate.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   await AppTheme.load();
   await I18n.load();
   await Sounds.load();
+  await InstallPrefs.load();
   await AppLock.load();
   runApp(const RemoteAppTesterApp());
 }

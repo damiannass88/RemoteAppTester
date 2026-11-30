@@ -12,7 +12,9 @@ import '../settings/agent_settings.dart';
 import 'project_list_screen.dart';
 import 'qr_scan_screen.dart';
 import 'app_theme.dart';
+import '../settings/install_prefs.dart';
 import '../settings/sounds.dart';
+import '../native/package_installer.dart';
 import '../security/app_lock.dart';
 import '../i18n.dart';
 
@@ -256,6 +258,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 24),
               const Divider(),
+              ValueListenableBuilder<bool>(
+                valueListenable: InstallPrefs.autoInstall,
+                builder: (context, on, _) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.install_mobile_outlined),
+                  title: Text(tr('Instaluj nowe wersje automatycznie')),
+                  subtitle: Text(on
+                      ? tr('Wszystkie projekty z opcją „Instaluj” instalują się same. Wymaga jednorazowej zgody Androida.')
+                      : tr('Wyłączone (zalecane): nowa wersja czeka na „Zainstaluj”, a Android zapyta o zgodę przy pierwszej instalacji.')),
+                  value: on,
+                  onChanged: (v) async {
+                    await InstallPrefs.setAutoInstall(v);
+                    if (v && !await DeliveryService.canInstallPackages()) {
+                      await PackageInstallerChannel.openInstallPermissionSettings();
+                    }
+                  },
+                ),
+              ),
               ValueListenableBuilder<ThemeMode>(
                 valueListenable: AppTheme.mode,
                 builder: (context, mode, _) => SwitchListTile(

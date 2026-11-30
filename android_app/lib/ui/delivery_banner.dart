@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../delivery/delivery_service.dart';
 import '../transfer/delta_downloader.dart';
+import '../settings/install_prefs.dart';
 import 'app_theme.dart';
 import '../native/package_installer.dart';
 import '../i18n.dart';
 import 'delivery_text.dart';
 
 /// Pasek nad listą projektów: stan automatycznych dostaw i jednorazowa zgoda
-/// Androida na instalowanie aplikacji (docs/PROJECT_ASSUMPTIONS.md, sekcja 8).
+/// Androida na instalowanie aplikacji (docs/PROJECT_ASSUMPTIONS.md, sekcja 8) —
+/// tylko gdy w ustawieniach włączono automatyczną instalację; przy „pytaj”
+/// Android prosi o zgodę sam, przy pierwszym „Zainstaluj”.
 class DeliveryBanner extends StatefulWidget {
   const DeliveryBanner({super.key, required this.service});
 
@@ -48,14 +51,14 @@ class _DeliveryBannerState extends State<DeliveryBanner> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.service,
+      listenable: Listenable.merge([widget.service, InstallPrefs.autoInstall]),
       builder: (context, _) {
         final children = <Widget>[
-          if (_canInstall == false)
+          if (_canInstall == false && InstallPrefs.autoInstall.value)
             _Bar(
               color: Colors.orange,
               icon: Icons.security,
-              text: tr('Android wymaga jednorazowej zgody na instalowanie aplikacji przez RemoteAppTester.'),
+              text: tr('Automatyczna instalacja wymaga jednorazowej zgody Androida dla RemoteAppTester.'),
               action: TextButton(
                 onPressed: PackageInstallerChannel.openInstallPermissionSettings,
                 child: Text(tr('Zezwól')),

@@ -5,7 +5,10 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import '../discovery/project_traits.dart';
+import '../generated/remote_tester.pbenum.dart';
 import '../preview/preview_manager.dart';
+import '../preview/preview_recipe.dart';
 import 'agent_signal.dart';
 import 'build_profile.dart';
 
@@ -43,13 +46,29 @@ class GuideState {
 
 File agentGuideFile(Directory projectDir) => File(p.join(projectDir.path, agentGuideFileName));
 
+/// Technologia aplikacji web w folderze (np. „ASP.NET”), gdy RemoteAppTester nie ma dla
+/// niego receptury APK — wtedy wytyczne dla agentów opisują podgląd strony, nie instalkę.
+String? webAppKindOf(Directory projectDir) {
+  try {
+    if (!projectDir.existsSync() || ProjectTraits.detectKind(projectDir) != ProjectKind.OTHER) return null;
+    return detectPreviewRecipe(projectDir)?.kind;
+  } on Object {
+    return null;
+  }
+}
+
+/// Zasada wspólna dla wszystkich wytycznych: agent nie przypisuje folderu sam.
+const _alreadyAssigned = '**Ten folder jest już przypisany** — nie uruchamiaj `rt a` ani `sudo rt …`. Polecenia agenta\n'
+    '   (`rt sg`, `rt push`, `rt st`) działają bez uprawnień administratora i bez hasła. Gdyby tego pliku\n'
+    '   zabrakło (np. po `git clean`), RemoteAppTester odtworzy go w ciągu minuty.';
+
 /// Treść `REMOTEAPPTESTER.md`: wytyczne dla agentów AI pracujących w folderze i
 /// blok z komendami do uzupełnienia/poprawienia.
 ///
 /// Bezpieczeństwo: plik jest TYLKO propozycją. RemoteAppTester nigdy nie
 /// uruchamia komend prosto z niego — po zmianie pokazuje je w aplikacji i
 /// zapisuje do zaszyfrowanej bazy dopiero po zatwierdzeniu przez użytkownika.
-String renderAgentGuide(String projectName, List<BuildProfile> profiles) {
+String renderAgentGuide(String projectName, List<BuildProfile> profiles, {String? webKind}) {
   final yamlBlock = StringBuffer('profiles:\n');
   for (final profile in profiles) {
     yamlBlock
@@ -62,6 +81,7 @@ String renderAgentGuide(String projectName, List<BuildProfile> profiles) {
     }
     yamlBlock.writeln('    artifact: ${_yamlString(profile.artifact)}');
   }
+  if (webKind != null) return _renderWebGuide(projectName, webKind, yamlBlock.toString());
   return '''
 # RemoteAppTester — jak zbudować „$projectName”
 
@@ -70,6 +90,7 @@ i wysyła ją na telefon testowy, gdzie jest instalowana i (opcjonalnie) urucham
 
 ## Dla agentów AI pracujących w tym folderze
 
+0. $_alreadyAssigned
 1. Utrzymuj poniższy blok `remoteapptester` aktualny: komendy, które budują **aktualny stan**
    projektu do pliku APK, oraz ścieżkę do tego pliku.
 2. Zasady bloku:
@@ -130,6 +151,51 @@ $_end
 ''';
 }
 
+/// Wytyczne dla aplikacji web: RemoteAppTester nie buduje APK, tylko uruchamia stronę
+/// na komputerze i pokazuje ją na telefonie (podgląd przez Tailscale).
+String _renderWebGuide(String projectName, String webKind, String yamlBlock) => '''
+# RemoteAppTester — aplikacja web „$projectName” ($webKind)
+
+Ten folder jest przypisany do **RemoteAppTester**. To aplikacja web ($webKind): RemoteAppTester nie buduje
+z niej instalki Android (APK), tylko uruchamia ją na tym komputerze i pokazuje na telefonie testowym
+(przycisk „Otwórz stronę” w aplikacji RemoteAppTester na telefonie, połączenie przez Tailscale).
+
+## Dla agentów AI pracujących w tym folderze
+
+1. $_alreadyAssigned
+2. **Po skończonej pracy daj znać i sprawdź, czy strona się kompiluje.** W tym folderze uruchom:
+   ```sh
+   rt sg -m "co zmieniono" --build --wait --json
+   ```
+   RemoteAppTester uruchomi podgląd strony (albo zrestartuje działający), skompiluje ją i poczeka,
+   aż odpowie. Kod wyjścia 0 = strona działa, a otwarty podgląd na telefonie sam się odświeży.
+   Kod 1 = błąd: przeczytaj `message` i `log_tail` (tam są błędy kompilacji, np. `error CS…`/`RZ…`),
+   popraw kod i wyślij sygnał ponownie. Nie kończ pracy, dopóki nie dostaniesz kodu 0.
+   Możesz też najpierw sprawdzić kompilację sam (np. `dotnet build`), jeśli masz do tego narzędzia.
+3. Bez `--wait` sygnał wraca od razu; wynik później: `rt st --json` (`action: preview`,
+   `state` = running | done | failed | rejected). Kody `--wait`: 0 strona działa, 1 błąd albo odmowa,
+   2 przekroczony czas, 3 RemoteAppTester nie odebrał sygnału (nie działa?), 64 złe użycie.
+4. Sam plik sygnału też działa: w `$agentSignalFileName` ustaw `build: true` i `message: "…"`, zapisz plik.
+   Notatka (do $maxAgentNoteLength znaków, bez sekretów) pokazuje się na telefonie.
+5. Użytkownik ogląda stronę na telefonie i zgłasza problemy — trafiają do `$previewFeedbackFileName`
+   (najnowsze na górze: opis, adres strony, konsola JS, log serwera). Przeczytaj go na początku pracy;
+   po poprawce usuń obsłużone wpisy.
+6. Dopisz `$agentSignalFileName`, `$agentStatusFileName`, `$agentPushFileName` i
+   `$previewFeedbackFileName` do `.gitignore` projektu (pliki są tymczasowe).
+7. Komenda uruchomienia strony pochodzi z RemoteAppTestera (rozpoznana technologia albo wpisana na
+   komputerze), nie z tego pliku. Blok komend poniżej dotyczy tylko instalki APK — przy aplikacji web
+   nie jest używany. Jeśli projekt ma też dostać aplikację Android (np. opakowanie WebView/TWA),
+   uzupełnij blok; użytkownik zatwierdzi go w aplikacji RemoteAppTester.
+
+## Komendy budowania APK (nieużywane w aplikacji web)
+
+$_begin
+```yaml
+${yamlBlock.trimRight()}
+```
+$_end
+''';
+
 /// Podmienia w istniejącym pliku tylko wytyczne (wszystko przed blokiem
 /// komend) na aktualne — blok komend, ewentualna propozycja agenta i to, co
 /// po bloku, zostają bez zmian. Zwraca `true`, gdy plik zmieniono.
@@ -140,7 +206,7 @@ bool refreshGuideInstructions(Directory projectDir, String projectName) {
     final text = file.readAsStringSync();
     final at = text.indexOf(_begin);
     if (at < 0) return false;
-    final fresh = renderAgentGuide(projectName, const []);
+    final fresh = renderAgentGuide(projectName, const [], webKind: webAppKindOf(projectDir));
     final updated = fresh.substring(0, fresh.indexOf(_begin)) + text.substring(at);
     if (updated == text) return false;
     file.writeAsStringSync(updated);
@@ -157,7 +223,21 @@ const _pointerEnd = '<!-- remoteapptester:agents:end -->';
 /// (Claude Code: CLAUDE.md; Codex, Cursor i inni: AGENTS.md).
 const agentInstructionFiles = ['CLAUDE.md', 'AGENTS.md'];
 
-String _pointerBlock() => '''
+String _pointerBlock({String? webKind}) => webKind != null
+    ? '''
+$_pointerBegin
+## RemoteAppTester — po skończonej pracy daj znać
+
+Ten folder to aplikacja web ($webKind), którą RemoteAppTester uruchamia na tym komputerze i pokazuje
+na telefonie testowym (podgląd strony, bez instalki APK).
+**Gdy skończysz zmiany**, uruchom w tym folderze: `rt sg -m "co zmieniono" --build --wait --json`.
+RemoteAppTester skompiluje i uruchomi stronę: kod 0 = działa, a podgląd na telefonie sam się odświeży;
+kod 1 = błąd — w wyniku są `message` i `log_tail` (błędy kompilacji), popraw je i wyślij sygnał ponownie.
+Folder jest już przypisany: nie potrzebujesz `sudo` ani `rt a`. Wynik ostatniego zlecenia: `rt st --json`.
+Zgłoszenia z telefonu: `.remoteapptester-feedback.md`. Szczegóły: `REMOTEAPPTESTER.md`.
+$_pointerEnd
+'''
+    : '''
 $_pointerBegin
 ## RemoteAppTester — po skończonej pracy daj znać
 
@@ -168,6 +248,7 @@ Zamiast tego możesz uruchomić: `rt sg -m "co zmieniono" --build --wait`.
 RemoteAppTester sam zbuduje aplikację i wyśle ją na telefon.
 Jeśli APK zbudowałeś sam: `rt push <plik.apk> -m "co zmieniono" --wait --json` (kod 0 = wysłane na telefon).
 Wynik ostatniego zlecenia: `rt st --json`. Komendy budowania, kody wyjścia i zasady: `REMOTEAPPTESTER.md`.
+Folder jest już przypisany: nie potrzebujesz `sudo` ani `rt a`.
 $_pointerEnd
 ''';
 
@@ -198,7 +279,7 @@ void migrateLegacyAgentFiles(Directory projectDir) {
 /// AGENTS.md — tworzy pliki, jeśli ich brak. Reszta treści plików zostaje.
 void ensureAgentPointers(Directory projectDir) {
   if (!projectDir.existsSync()) return;
-  final block = _pointerBlock();
+  final block = _pointerBlock(webKind: webAppKindOf(projectDir));
   for (final name in agentInstructionFiles) {
     final file = File(p.join(projectDir.path, name));
     try {

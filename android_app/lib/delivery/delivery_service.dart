@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../generated/remote_tester.pbgrpc.dart';
 import '../install/apk_installer.dart';
 import '../native/package_installer.dart';
+import '../settings/install_prefs.dart';
 import '../settings/sounds.dart';
 import '../net/agent_client.dart';
 import '../net/friendly_errors.dart';
@@ -278,7 +279,9 @@ class DeliveryService extends ChangeNotifier {
           _setStatus(DeliveryStatus(d, DeliveryStage.downloading, bytes: bytes, totalBytes: total, bytesPerSecond: speed));
         },
       );
-      if (d.install == InstallMode.ASK && !_manual.contains(d.buildId)) {
+      // „Pytaj” w projekcie albo w ustawieniach telefonu (dla wszystkich projektów).
+      final ask = d.install == InstallMode.ASK || !InstallPrefs.autoInstall.value;
+      if (ask && !_manual.contains(d.buildId)) {
         _waitForUser(d, file, tr('Nowa wersja gotowa do instalacji.'));
         return;
       }

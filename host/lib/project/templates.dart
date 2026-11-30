@@ -91,3 +91,10 @@ const kindNames = {
 };
 
 String kindName(ProjectKind kind) => kindNames[kind] ?? 'Inny';
+
+/// Komendy budowania to wciąż szablon „do uzupełnienia” (nieznany typ projektu) —
+/// RemoteAppTester nie umie z tego folderu zbudować instalki APK.
+bool isPlaceholderBuild(List<BuildProfile> profiles) {
+  final template = encodeProfiles(templateProfiles(ProjectKind.OTHER, windows: false));
+  return profiles.isEmpty || encodeProfiles(profiles) == template;
+}

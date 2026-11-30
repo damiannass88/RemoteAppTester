@@ -349,6 +349,7 @@ class Project extends $pb.GeneratedMessage {
     $core.bool? previewAvailable,
     $core.String? previewKind,
     $core.bool? previewRunning,
+    $core.bool? webApp,
   }) {
     final result = create();
     if (projectId != null) result.projectId = projectId;
@@ -381,6 +382,7 @@ class Project extends $pb.GeneratedMessage {
     if (previewAvailable != null) result.previewAvailable = previewAvailable;
     if (previewKind != null) result.previewKind = previewKind;
     if (previewRunning != null) result.previewRunning = previewRunning;
+    if (webApp != null) result.webApp = webApp;
     return result;
   }
 
@@ -426,6 +428,7 @@ class Project extends $pb.GeneratedMessage {
     ..aOB(23, _omitFieldNames ? '' : 'previewAvailable')
     ..aOS(24, _omitFieldNames ? '' : 'previewKind')
     ..aOB(25, _omitFieldNames ? '' : 'previewRunning')
+    ..aOB(26, _omitFieldNames ? '' : 'webApp')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -667,6 +670,15 @@ class Project extends $pb.GeneratedMessage {
   $core.bool hasPreviewRunning() => $_has(24);
   @$pb.TagNumber(25)
   void clearPreviewRunning() => $_clearField(25);
+
+  @$pb.TagNumber(26)
+  $core.bool get webApp => $_getBF(25);
+  @$pb.TagNumber(26)
+  set webApp($core.bool value) => $_setBool(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasWebApp() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearWebApp() => $_clearField(26);
 }
 
 class SecretRotation extends $pb.GeneratedMessage {
@@ -1761,6 +1773,7 @@ class PreviewEvent extends $pb.GeneratedMessage {
     $core.bool? reload,
     $core.String? message,
     $core.bool? pinnedTls,
+    $core.bool? buildFailed,
   }) {
     final result = create();
     if (state != null) result.state = state;
@@ -1769,6 +1782,7 @@ class PreviewEvent extends $pb.GeneratedMessage {
     if (reload != null) result.reload = reload;
     if (message != null) result.message = message;
     if (pinnedTls != null) result.pinnedTls = pinnedTls;
+    if (buildFailed != null) result.buildFailed = buildFailed;
     return result;
   }
 
@@ -1793,6 +1807,7 @@ class PreviewEvent extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'reload')
     ..aOS(5, _omitFieldNames ? '' : 'message')
     ..aOB(6, _omitFieldNames ? '' : 'pinnedTls')
+    ..aOB(7, _omitFieldNames ? '' : 'buildFailed')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1867,6 +1882,15 @@ class PreviewEvent extends $pb.GeneratedMessage {
   $core.bool hasPinnedTls() => $_has(5);
   @$pb.TagNumber(6)
   void clearPinnedTls() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get buildFailed => $_getBF(6);
+  @$pb.TagNumber(7)
+  set buildFailed($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBuildFailed() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBuildFailed() => $_clearField(7);
 }
 
 class PreviewIssue extends $pb.GeneratedMessage {

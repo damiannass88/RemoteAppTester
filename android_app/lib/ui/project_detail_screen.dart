@@ -213,6 +213,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   Widget _body(BuildContext context, DeliveryService? service) {
+    if (_project.webApp) return _webBody(context);
     final p = _project;
     final buildable = p.installableOnPhone && p.phoneTriggerAllowed && !_gone;
     final delivery = service?.statusFor(p.projectId);
@@ -262,8 +263,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 onPressed: _gone ? null : _openPreview,
                 icon: const Icon(Icons.public),
                 label: Text(p.previewRunning
-                    ? tr('Podgląd strony działa — otwórz')
-                    : tr('Podgląd strony ({0})', [p.previewKind])),
+                    ? tr('Otwórz stronę ({0})', [p.previewKind])
+                    : tr('Uruchom stronę ({0})', [p.previewKind])),
               ),
             ],
             const SizedBox(height: 16),
@@ -315,6 +316,81 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
         ),
       ),
     );
+  }
+}
+
+/// Projekt bez instalki APK: strona uruchamiana na komputerze i oglądana w podglądzie.
+extension on _ProjectDetailScreenState {
+  Widget _webBody(BuildContext context) {
+    final p = _project;
+    final canOpen = !_gone && p.previewAvailable;
+    return Scaffold(
+      appBar: AppBar(title: Text(p.displayName)),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (_gone) _Note(icon: Icons.link_off, color: Colors.red, text: tr('Projekt został odpięty na komputerze.')),
+            Card(
+              child: ListTile(
+                leading: Icon(p.previewRunning ? Icons.public : Icons.public_off, color: p.previewRunning ? Colors.green : Colors.grey),
+                title: Text(p.previewRunning ? tr('Strona działa na komputerze') : tr('Strona nie jest uruchomiona')),
+                subtitle: Text(tr('Aplikacja web ({0}) — RemoteAppTester uruchamia ją na komputerze i pokazuje tutaj przez Tailscale. Bez instalki na telefon.', [p.previewKind])),
+              ),
+            ),
+            if (p.changesPending || p.agentNote.isNotEmpty) _AgentCard(project: p),
+            if (!p.previewAvailable && !_gone)
+              _Note(
+                icon: Icons.block,
+                color: Colors.orange,
+                text: tr('Podgląd strony jest wyłączony w opcjach projektu na komputerze (rt o --preview on).'),
+              ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+              onPressed: canOpen ? _openPreview : null,
+              icon: Icon(p.previewRunning ? Icons.open_in_browser : Icons.play_arrow),
+              label: Text(p.previewRunning ? tr('Otwórz stronę') : tr('Uruchom i otwórz stronę')),
+            ),
+            if (p.previewRunning) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: canOpen ? _restartPreview : null,
+                icon: const Icon(Icons.restart_alt),
+                label: Text(tr('Przebuduj i uruchom od nowa')),
+              ),
+            ],
+            const SizedBox(height: 24),
+            Text(tr('Jak pracować z agentem AI'), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              tr('Agent po zmianach wysyła w folderze projektu: rt sg -m "co zmieniono" --build --wait. RemoteAppTester skompiluje stronę, a otwarty podgląd sam się odświeży. Błędy kompilacji agent dostaje w wyniku (rt st). Problemy zgłoszone z podglądu trafiają do .remoteapptester-feedback.md.'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Sygnał agenta AI odświeża stronę')),
+              subtitle: Text(tr('rt sg --build uruchamia albo restartuje podgląd i sprawdza kompilację.')),
+              value: p.agentBuildAllowed,
+              onChanged: !_saving && !_gone ? (v) => _setOption(ProjectOptionsUpdate(agentBuildAllowed: v)) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Zatrzymuje podgląd i uruchamia go od nowa (pełna kompilacja).
+  Future<void> _restartPreview() async {
+    try {
+      await widget.client.stopPreview(PreviewRequest(projectId: _project.projectId));
+    } catch (_) {
+      // Już zatrzymany — i tak uruchamiamy od nowa.
+    }
+    if (mounted) await _openPreview();
   }
 }
 

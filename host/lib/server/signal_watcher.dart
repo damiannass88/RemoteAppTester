@@ -6,6 +6,8 @@ import '../build/operation_log.dart';
 import '../generated/remote_tester.pbenum.dart';
 import '../i18n.dart';
 import '../pairing/device_registry.dart';
+import '../preview/preview_manager.dart';
+import '../project/agent_guide.dart';
 import '../project/agent_signal.dart';
 import '../project/artifact_finder.dart';
 import '../project/build_profile.dart';
@@ -33,6 +35,7 @@ class SignalWatcher {
     required this.operationLog,
     this.deliveries,
     this.devices,
+    this.previews,
     Duration interval = const Duration(seconds: 3),
     this.settle = const Duration(seconds: 1),
   }) {
@@ -50,7 +53,11 @@ class SignalWatcher {
   final OperationLog operationLog;
   final DeliveryHub? deliveries;
   final DeviceRegistry? devices;
+
+  /// Podgląd aplikacji web — sygnał `build` w projekcie web odświeża podgląd zamiast budować APK.
+  final PreviewManager? previews;
   final Duration settle;
+  var _scans = 0;
   late final Timer _timer;
   final _subs = <StreamSubscription<Object?>>[];
   final _changes = StreamController<String>.broadcast();
@@ -62,6 +69,9 @@ class SignalWatcher {
   Stream<String> get onSignal => _changes.stream;
 
   void scan() {
+    // Co ~minutę: przywróć REMOTEAPPTESTER.md, jeśli zniknął (np. `git clean`, świeży klon) —
+    // bez niego `rt sg` agenta nie znajdzie projektu.
+    if (_scans++ % 20 == 0) restoreMissingGuides();
     for (final project in store.projects()) {
       final AgentSignal? signal;
       try {
@@ -78,6 +88,8 @@ class SignalWatcher {
       });
       if (signal.deliver != null) {
         _maybePush(project, signal);
+      } else if (signal.build && previews != null && isWebApp(project)) {
+        _maybePreview(project, signal);
       } else if (signal.build) {
         _maybeBuild(project, signal);
       } else {
@@ -104,6 +116,38 @@ class SignalWatcher {
         'error': e.toString(),
       });
       _status(project, signal, 'build', 'rejected', e.toString());
+    }
+  }
+
+  /// Projekt web: „zbuduj” = uruchom (albo zrestartuj) podgląd i sprawdź, czy strona się kompiluje.
+  void _maybePreview(ProjectRecord project, AgentSignal signal) {
+    final refusal = !project.agentBuild
+        ? tr('Opcja projektu „Sygnał agenta uruchamia build” jest wyłączona — zmiany oznaczone, podgląd bez zmian.')
+        : !project.preview
+            ? tr('Podgląd tej aplikacji web jest wyłączony w opcjach projektu (rt o --preview on).')
+            : _refusal(project);
+    if (refusal != null) {
+      _status(project, signal, 'preview', 'rejected', refusal);
+      return;
+    }
+    _status(project, signal, 'preview', 'running', tr('Uruchamiam podgląd strony i sprawdzam kompilację…'));
+    unawaited(previews!.refreshForAgent(project).then((outcome) {
+      _writeStatus(project.directory, project.name, signal, 'preview', outcome.ok ? 'done' : 'failed', outcome.message, extra: {
+        if (outcome.logTail.isNotEmpty) 'log_tail': outcome.logTail,
+      });
+    }));
+  }
+
+  /// Przywraca wytyczne dla agentów w folderach przypisanych projektów, gdy ich brak.
+  void restoreMissingGuides() {
+    for (final project in store.projects()) {
+      try {
+        if (!project.directory.existsSync() || agentGuideFile(project.directory).existsSync()) continue;
+        store.writeAgentGuide(project);
+        prepareAgentFiles(project.directory, project.name);
+      } on Object {
+        // Folder tylko do odczytu — spróbujemy przy kolejnym przebiegu.
+      }
     }
   }
 

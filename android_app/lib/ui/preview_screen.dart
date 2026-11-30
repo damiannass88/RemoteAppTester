@@ -41,6 +41,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
   String? _pinnedFingerprint;
   bool _disconnected = false;
   bool _showLog = false;
+
+  /// Kompilacja nie powiodła się — serwer czeka na poprawkę w kodzie.
+  bool _buildFailed = false;
+
+  /// Kolejne automatyczne próby po zerwaniu połączenia (np. zmiana Wi-Fi ↔ LTE).
+  int _reconnects = 0;
+  Timer? _reconnectTimer;
+  static const _maxReconnects = 6;
   int _progress = 0;
   WebViewController? _web;
 
@@ -75,36 +83,82 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   @override
   void dispose() {
+    _reconnectTimer?.cancel();
     _sub?.cancel();
     _logScroll.dispose();
     super.dispose();
   }
 
-  void _connect() {
+  void _connect({bool manual = true}) {
+    _reconnectTimer?.cancel();
     _sub?.cancel();
+    if (manual) _reconnects = 0;
     setState(() {
       _disconnected = false;
+      // Host po połączeniu powtarza stan i ostatnie linie logu — bez dublowania i bez starego błędu.
+      _message = '';
+      _log.clear();
       if (_state != PreviewState.PREVIEW_RUNNING) _state = PreviewState.PREVIEW_STARTING;
     });
     _sub = widget.client.startPreview(PreviewRequest(projectId: widget.project.projectId)).listen(
-      _onEvent,
+      (e) {
+        _reconnects = 0;
+        _onEvent(e);
+      },
       onError: (Object e) {
         if (!mounted) return;
         final own = e is GrpcError &&
             const {StatusCode.failedPrecondition, StatusCode.permissionDenied, StatusCode.notFound}.contains(e.code);
-        setState(() {
-          if (own || _state != PreviewState.PREVIEW_RUNNING) {
+        if (own) {
+          setState(() {
             _state = PreviewState.PREVIEW_FAILED;
-            _message = own ? (e.message ?? '') : friendlyErrorMessage(e);
-          } else {
-            _disconnected = true;
-          }
-        });
+            _message = e.message ?? '';
+          });
+          return;
+        }
+        // Zerwane połączenie (np. zmiana sieci) nie zatrzymuje podglądu na komputerze — łączymy ponownie.
+        _lostConnection(friendlyErrorMessage(e));
       },
       onDone: () {
-        if (mounted && !_terminal) setState(() => _disconnected = true);
+        if (mounted && !_terminal) _lostConnection(null);
       },
     );
+  }
+
+  void _lostConnection(String? reason) {
+    if (!mounted) return;
+    if (_reconnects < _maxReconnects) {
+      _reconnects++;
+      setState(() => _disconnected = true);
+      _reconnectTimer?.cancel();
+      _reconnectTimer = Timer(Duration(seconds: 2 * _reconnects), () {
+        if (mounted) _connect(manual: false);
+      });
+      return;
+    }
+    setState(() {
+      if (_state == PreviewState.PREVIEW_RUNNING) {
+        _disconnected = true;
+      } else {
+        _state = PreviewState.PREVIEW_FAILED;
+        _message = reason ?? tr('Utracono połączenie z komputerem.');
+      }
+    });
+  }
+
+  /// Zatrzymuje podgląd na komputerze i uruchamia go od nowa (pełna kompilacja).
+  Future<void> _restart() async {
+    try {
+      await widget.client.stopPreview(PreviewRequest(projectId: widget.project.projectId));
+    } on Object {
+      // Już zatrzymany — i tak uruchamiamy od nowa.
+    }
+    if (!mounted) return;
+    setState(() {
+      _state = PreviewState.PREVIEW_STARTING;
+      _buildFailed = false;
+    });
+    _connect();
   }
 
   bool get _terminal => _state == PreviewState.PREVIEW_STOPPED || _state == PreviewState.PREVIEW_FAILED;
@@ -116,7 +170,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
         _log.add(e.logLine);
         if (_log.length > 500) _log.removeRange(0, _log.length - 500);
       }
-      if (e.state != PreviewState.PREVIEW_STATE_UNSPECIFIED) _state = e.state;
+      if (e.state != PreviewState.PREVIEW_STATE_UNSPECIFIED) {
+        _state = e.state;
+        _buildFailed = e.buildFailed;
+      }
       if (e.message.isNotEmpty) _message = e.message;
       if (e.state == PreviewState.PREVIEW_RUNNING && e.url.isNotEmpty && e.url != _url) {
         _url = e.url;
@@ -289,6 +346,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 'browser' => _openExternal(),
                 'view' => _setDesktop(!_desktop),
                 'stop' => _stop(),
+                'restart' => _restart(),
                 _ => null,
               },
               itemBuilder: (_) => [
@@ -298,6 +356,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     child: Text(_desktop ? tr('Widok telefonu ({0} px)', ['$_phoneWidth']) : tr('Widok komputera ({0} px)', ['$_desktopWidth'])),
                   ),
                 if (running && !_pinnedTls) PopupMenuItem(value: 'browser', child: Text(tr('Otwórz w przeglądarce'))),
+                if (!_terminal) PopupMenuItem(value: 'restart', child: Text(tr('Przebuduj i uruchom od nowa'))),
                 if (!_terminal) PopupMenuItem(value: 'stop', child: Text(tr('Zatrzymaj podgląd'))),
               ],
             ),
@@ -310,13 +369,24 @@ class _PreviewScreenState extends State<PreviewScreen> {
           children: [
             if (_disconnected)
               MaterialBanner(
-                content: Text(tr('Utracono połączenie z komputerem — strona może być nieaktualna.')),
+                content: Text(_reconnectTimer?.isActive ?? false
+                    ? tr('Połączenie przerwane — łączę ponownie…')
+                    : tr('Utracono połączenie z komputerem — strona może być nieaktualna.')),
                 actions: [TextButton(onPressed: _connect, child: Text(tr('Połącz ponownie')))],
               ),
             Expanded(
               child: running && !_showLog
                   ? WebViewWidget(controller: _web!)
-                  : _StatusView(state: _state, message: _message, kind: widget.project.previewKind, log: _log, scroll: _logScroll, onRetry: _terminal ? _connect : null),
+                  : _StatusView(
+                      state: _state,
+                      message: _message,
+                      kind: widget.project.previewKind,
+                      log: _log,
+                      scroll: _logScroll,
+                      buildFailed: _buildFailed && !_terminal,
+                      onRetry: _terminal ? _connect : null,
+                      onRestart: _buildFailed && !_terminal ? _restart : null,
+                    ),
             ),
           ],
         ),
@@ -326,7 +396,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
 }
 
 class _StatusView extends StatelessWidget {
-  const _StatusView({required this.state, required this.message, required this.kind, required this.log, required this.scroll, this.onRetry});
+  const _StatusView({
+    required this.state,
+    required this.message,
+    required this.kind,
+    required this.log,
+    required this.scroll,
+    this.buildFailed = false,
+    this.onRetry,
+    this.onRestart,
+  });
 
   final PreviewState state;
   final String message;
@@ -334,11 +413,15 @@ class _StatusView extends StatelessWidget {
   final List<String> log;
   final ScrollController scroll;
   final VoidCallback? onRetry;
+  final bool buildFailed;
+  final VoidCallback? onRestart;
+
+  static final _errorLine = RegExp(r'(:\s*error\s+[A-Z]{1,6}\d{2,5})|❌|Build FAILED', caseSensitive: false);
 
   @override
   Widget build(BuildContext context) {
-    final failed = state == PreviewState.PREVIEW_FAILED;
-    final starting = state == PreviewState.PREVIEW_STARTING;
+    final failed = state == PreviewState.PREVIEW_FAILED || buildFailed;
+    final starting = state == PreviewState.PREVIEW_STARTING && !buildFailed;
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -370,6 +453,14 @@ class _StatusView extends StatelessWidget {
               child: Text(tr('Pierwsze uruchomienie może potrwać kilka minut (pobieranie zależności, kompilacja).'),
                   style: Theme.of(context).textTheme.bodySmall),
             ),
+          if (buildFailed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                tr('Błędy są w logu poniżej (na czerwono). Popraw kod albo poproś agenta AI — serwer przebuduje stronę sam po zapisaniu pliku; agent dostaje te same błędy przez rt sg --build --wait.'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 12),
           Expanded(
             child: Container(
@@ -382,7 +473,11 @@ class _StatusView extends StatelessWidget {
                       itemCount: log.length,
                       itemBuilder: (_, i) => Text(
                         log[i],
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.white70),
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: _errorLine.hasMatch(log[i]) ? Colors.redAccent : Colors.white70,
+                        ),
                       ),
                     ),
             ),
@@ -390,6 +485,10 @@ class _StatusView extends StatelessWidget {
           if (onRetry != null) ...[
             const SizedBox(height: 12),
             FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.play_arrow), label: Text(tr('Uruchom ponownie'))),
+          ],
+          if (onRestart != null) ...[
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(onPressed: onRestart, icon: const Icon(Icons.restart_alt), label: Text(tr('Przebuduj i uruchom od nowa'))),
           ],
         ],
       ),

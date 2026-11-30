@@ -208,6 +208,7 @@ class HostRuntime {
         operationLog: operationLog,
         deliveries: deliveries,
         devices: devices,
+        previews: previews,
       ),
       previews: previews,
       service: service,
