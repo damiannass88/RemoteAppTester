@@ -369,7 +369,8 @@ class ProjectStore {
 
   /// Zapisuje `REMOTEAPPTESTER.md` z bieżącymi komendami z bazy.
   void writeAgentGuide(ProjectRecord r) {
-    agentGuideFile(r.directory).writeAsStringSync(renderAgentGuide(r.name, r.profiles));
+    final webKind = isPlaceholderBuild(r.profiles) ? webAppKindOf(r.directory) : null;
+    agentGuideFile(r.directory).writeAsStringSync(renderAgentGuide(r.name, r.profiles, webKind: webKind));
     final state = readAgentGuide(r.directory, current: r.profiles);
     _setHandledHash(r.id, state.hash);
   }

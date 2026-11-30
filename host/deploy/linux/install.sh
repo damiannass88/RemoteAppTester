@@ -30,7 +30,7 @@
 #   - ponowne uruchomienie = aktualizacja, bez utraty danych i sparowanych telefonów.
 set -euo pipefail
 
-HOST_VERSION="0.6.6"
+HOST_VERSION="0.7.0"
 APP_USER="remoteapptester"
 APP_HOME="/var/lib/remoteapptester"
 PROJECTS="/srv/remoteapptester/projects"

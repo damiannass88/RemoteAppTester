@@ -9,6 +9,7 @@ import '../build/operation_log.dart';
 import '../generated/remote_tester.pb.dart';
 import '../i18n.dart';
 import '../net/tailscale_policy.dart';
+import '../project/templates.dart';
 import '../server/kill_switch.dart';
 import '../store/project_store.dart';
 import 'preview_proxy.dart';
@@ -51,6 +52,14 @@ PreviewRecipe? previewRecipeFor(ProjectRecord project) {
   return detected;
 }
 
+/// Aplikacja web bez instalki APK (np. ASP.NET, Node, PHP): RemoteAppTester pokazuje
+/// ją na telefonie w podglądzie, zamiast budować i instalować. Projekt z własnymi
+/// komendami budowania APK (np. opakowanie TWA) zostaje projektem do instalacji.
+bool isWebApp(ProjectRecord project, {PreviewRecipe? recipe}) =>
+    project.kind == ProjectKind.OTHER &&
+    isPlaceholderBuild(project.profiles) &&
+    (recipe ?? (project.directory.existsSync() ? previewRecipeFor(project) : null)) != null;
+
 /// Uruchomione w tym hoście podglądy aplikacji web (najwyżej jeden na projekt).
 class PreviewManager {
   PreviewManager({
@@ -89,19 +98,7 @@ class PreviewManager {
   /// stan i ostatnie linie logu, potem bieżące — aż do zakończenia podglądu albo
   /// anulowania strumienia (to drugie podglądu nie zatrzymuje).
   Stream<PreviewEvent> watch(ProjectRecord project, {required String requester}) {
-    var session = _sessions[project.id];
-    if (session == null || session.finished) {
-      if (killSwitch.isPaused) throw StateError(tr('Komputer aktualnie nie przyjmuje nowych zleceń (wstrzymany).'));
-      final recipe = previewRecipeFor(project);
-      if (recipe == null) throw StateError(tr('Nie rozpoznano aplikacji web w tym projekcie — wpisz komendę podglądu na komputerze.'));
-      final port = _freePublicPort();
-      if (port == null) throw StateError(tr('Działa już maksymalna liczba podglądów — zatrzymaj któryś.'));
-      session = _Session(project, recipe, port);
-      _sessions[project.id] = session;
-      operationLog.record(deviceId: requester, event: 'preview_started', details: {'project_id': project.id, 'kind': recipe.kind});
-      unawaited(_run(session));
-    }
-    final s = session;
+    final s = _ensureSession(project, requester: requester);
     late final StreamController<PreviewEvent> controller;
     StreamSubscription<PreviewEvent>? sub;
     controller = StreamController<PreviewEvent>(
@@ -127,6 +124,71 @@ class PreviewManager {
     return controller.stream;
   }
 
+  /// Trwający podgląd projektu albo nowy (rzuca [StateError] z czytelnym powodem).
+  _Session _ensureSession(ProjectRecord project, {required String requester}) {
+    final existing = _sessions[project.id];
+    if (existing != null && !existing.finished) return existing;
+    if (killSwitch.isPaused) throw StateError(tr('Komputer aktualnie nie przyjmuje nowych zleceń (wstrzymany).'));
+    final recipe = previewRecipeFor(project);
+    if (recipe == null) throw StateError(tr('Nie rozpoznano aplikacji web w tym projekcie — wpisz komendę podglądu na komputerze.'));
+    final port = _freePublicPort();
+    if (port == null) throw StateError(tr('Działa już maksymalna liczba podglądów — zatrzymaj któryś.'));
+    final session = _Session(project, recipe, port);
+    _sessions[project.id] = session;
+    operationLog.record(deviceId: requester, event: 'preview_started', details: {'project_id': project.id, 'kind': recipe.kind});
+    unawaited(_run(session));
+    return session;
+  }
+
+  /// Kompilacja podglądu projektu nie powiodła się (serwer czeka na zmianę pliku).
+  bool buildFailed(String projectId) {
+    final s = _sessions[projectId];
+    return s != null && !s.finished && s.buildFailed;
+  }
+
+  /// Agent AI skończył zmiany w aplikacji web (`rt sg --build`): uruchamia podgląd
+  /// (albo restartuje działający) i czeka, aż strona odpowie albo kompilacja się nie
+  /// powiedzie. Wynik trafia do `.remoteapptester-status.json` — agent widzi błędy
+  /// kompilacji bez dostępu do RemoteAppTestera.
+  Future<PreviewOutcome> refreshForAgent(ProjectRecord project, {Duration? timeout}) async {
+    final _Session s;
+    try {
+      final existing = _sessions[project.id];
+      final wasActive = existing != null && !existing.finished;
+      s = _ensureSession(project, requester: 'agent');
+      if (wasActive) unawaited(reload(project.id, force: true));
+    } on StateError catch (e) {
+      return PreviewOutcome(ok: false, message: e.message);
+    }
+    s.touch();
+    final deadline = DateTime.now().add(timeout ?? settings.startTimeout + const Duration(minutes: 1));
+    // Restart zaczyna się asynchronicznie — chwila, zanim stan „działa” coś znaczy.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    while (true) {
+      if (s.finished) {
+        return PreviewOutcome(
+          ok: false,
+          message: s.lastMessage.isEmpty ? tr('Podgląd zakończył działanie.') : s.lastMessage,
+          logTail: s.tail(),
+        );
+      }
+      if (s.buildFailed) {
+        return PreviewOutcome(
+          ok: false,
+          message: tr('Kompilacja nie powiodła się ({0} błędów) — popraw kod i wyślij sygnał ponownie.', [s.errors.length]),
+          logTail: s.errors.isEmpty ? s.tail() : List.of(s.errors),
+        );
+      }
+      if (s.state == PreviewState.PREVIEW_RUNNING && !s.restarting) {
+        return PreviewOutcome(ok: true, message: tr('Strona działa ({0}) — podgląd na telefonie jest aktualny.', [s.recipe.kind]));
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        return PreviewOutcome(ok: false, message: tr('Strona nie odpowiedziała w wyznaczonym czasie.'), logTail: s.tail());
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   /// Zatrzymuje podgląd projektu. `false`, gdy żaden nie działał.
   Future<bool> stop(String projectId, {String reason = ''}) async {
     final s = _sessions[projectId];
@@ -138,9 +200,15 @@ class PreviewManager {
   /// Zmiany w projekcie (sygnał agenta, `rt sg`/`rt push`): restart serwera aplikacji —
   /// hot reload (np. Blazor Server) działa tylko częściowo, więc nie polegamy na nim — a gdy
   /// nowy serwer odpowiada, telefon odświeża stronę. Strona statyczna: samo odświeżenie.
-  Future<void> reload(String projectId) async {
+  ///
+  /// Podgląd, którego kompilacja się nie powiodła (albo [force]), też jest restartowany:
+  /// pętla startu w [_run] czeka na nowy port i sama wystawi stronę.
+  Future<void> reload(String projectId, {bool force = false}) async {
     final s = _sessions[projectId];
-    if (s == null || s.state != PreviewState.PREVIEW_RUNNING || s.restarting) return;
+    if (s == null || s.finished || s.restarting) return;
+    final running = s.state == PreviewState.PREVIEW_RUNNING;
+    if (!running && !s.buildFailed && !force) return;
+    if (!running && s.recipe.isStatic) return;
     if (!s.recipe.isStatic) {
       s.restarting = true;
       try {
@@ -154,7 +222,7 @@ class PreviewManager {
         if (s.finished) return;
         final port = await _startServer(s);
         s.proxy?.targetPort = port;
-        await _waitForServer(s, port);
+        if (running) await _waitForServer(s);
       } on Object catch (e) {
         if (!s.finished) await _shutdown(s, PreviewState.PREVIEW_FAILED, e is StateError ? e.message : describePreviewError(e));
         return;
@@ -162,13 +230,19 @@ class PreviewManager {
         s.restarting = false;
       }
     }
-    if (!s.finished) s.emit(PreviewEvent(state: s.state, reload: true, message: tr('Zmiany w projekcie — odświeżam.')));
+    if (!s.finished && s.state == PreviewState.PREVIEW_RUNNING) {
+      s.emit(PreviewEvent(state: s.state, reload: true, message: tr('Zmiany w projekcie — odświeżam.')));
+    }
   }
 
   /// Uruchamia serwer aplikacji na nowym porcie; jego nieoczekiwane zakończenie = FAILED.
   Future<int> _startServer(_Session s) async {
     final port = await freeLocalPort();
     s.appPort = port;
+    if (s.buildFailed) {
+      s.clearBuildFailure();
+      s.emit(s.snapshot(message: tr('Zmiana w kodzie — kompiluję ponownie…')));
+    }
     final generation = s.generation;
     final command = s.recipe.command.replaceAll(previewPortPlaceholder, '$port');
     s.line('> $command');
@@ -180,10 +254,14 @@ class PreviewManager {
     return port;
   }
 
-  Future<void> _waitForServer(_Session s, int port) async {
-    final deadline = DateTime.now().add(settings.startTimeout);
-    while (!await previewServerResponds(port)) {
+  /// Czeka, aż serwer odpowie na bieżącym porcie sesji (restart zmienia port). Gdy
+  /// kompilacja się nie powiodła, serwer (np. `dotnet watch`) czeka na poprawkę w
+  /// kodzie — wtedy limit czasu liczy się od nowa (zatrzyma go dopiero bezczynność).
+  Future<void> _waitForServer(_Session s) async {
+    var deadline = DateTime.now().add(settings.startTimeout);
+    while (!await previewServerResponds(s.appPort ?? 0)) {
       if (s.finished) return;
+      if (s.buildFailed) deadline = DateTime.now().add(settings.startTimeout);
       if (DateTime.now().isAfter(deadline)) {
         throw StateError(tr('Serwer nie odpowiedział w ciągu {0} min.', [settings.startTimeout.inMinutes]));
       }
@@ -285,7 +363,8 @@ class PreviewManager {
         if (!staticRoot.existsSync()) throw StateError(tr('Brak folderu strony: {0}', [s.recipe.staticFolder]));
         s.line(tr('Strona statyczna z folderu „{0}”.', [s.recipe.staticFolder]));
       } else {
-        await _waitForServer(s, await _startServer(s));
+        await _startServer(s);
+        await _waitForServer(s);
       }
       if (s.finished) return;
       await _expose(s, staticRoot);
@@ -510,6 +589,16 @@ class _Session {
   bool finished = false;
   bool restarting = false;
 
+  /// Kompilacja nie powiodła się, serwer czeka na zmianę pliku (np. `dotnet watch`).
+  bool buildFailed = false;
+
+  /// Linie błędów kompilacji z bieżącej próby (bez powtórzeń, najwyżej [_maxErrors]).
+  final errors = <String>[];
+  static const _maxErrors = 30;
+
+  /// Ostatni komunikat dla człowieka (np. przyczyna zatrzymania).
+  String lastMessage = '';
+
   /// Numer kolejnego uruchomienia serwera (restart po zmianach agenta).
   int generation = 0;
   int? appPort;
@@ -526,10 +615,43 @@ class _Session {
     log.add(text);
     if (log.length > 200) log.removeRange(0, log.length - 200);
     emit(PreviewEvent(logLine: text));
+    _detectBuild(text);
   }
+
+  /// Rozpoznaje w logu serwera nieudaną kompilację i kolejną próbę.
+  void _detectBuild(String text) {
+    switch (classifyPreviewBuildLine(text)) {
+      case PreviewBuildLine.error:
+        if (!errors.contains(text) && errors.length < _maxErrors) errors.add(text);
+      case PreviewBuildLine.failed:
+        if (buildFailed) return;
+        buildFailed = true;
+        emit(snapshot(
+          message: tr('Kompilacja nie powiodła się ({0} błędów). Popraw kod — podgląd przebuduje się sam po zapisaniu pliku.', [errors.length]),
+        ));
+      case PreviewBuildLine.building:
+        if (!buildFailed) {
+          errors.clear();
+          return;
+        }
+        clearBuildFailure();
+        emit(snapshot(message: tr('Zmiana w kodzie — kompiluję ponownie…')));
+      case PreviewBuildLine.other:
+        break;
+    }
+  }
+
+  void clearBuildFailure() {
+    buildFailed = false;
+    errors.clear();
+  }
+
+  /// Ostatnie linie logu (dla agenta, gdy coś poszło nie tak).
+  List<String> tail([int count = 40]) => log.skip(log.length > count ? log.length - count : 0).toList();
 
   void emit(PreviewEvent e) {
     if (e.state != PreviewState.PREVIEW_STATE_UNSPECIFIED) state = e.state;
+    if (e.message.isNotEmpty) lastMessage = e.message;
     if (!events.isClosed) events.add(e);
   }
 
@@ -538,5 +660,32 @@ class _Session {
         url: state == PreviewState.PREVIEW_RUNNING ? url : null,
         pinnedTls: pinnedTls,
         message: message,
+        buildFailed: buildFailed,
       );
+}
+
+/// Wynik odświeżenia podglądu na prośbę agenta AI.
+class PreviewOutcome {
+  const PreviewOutcome({required this.ok, required this.message, this.logTail = const []});
+  final bool ok;
+  final String message;
+  final List<String> logTail;
+}
+
+/// Rodzaj linii logu serwera podglądu z punktu widzenia kompilacji.
+enum PreviewBuildLine { error, failed, building, other }
+
+final _errorLine = RegExp(r':\s*error\s+[A-Z]{1,6}\d{2,5}\s*:');
+final _failedLine = RegExp(
+  r'Waiting for a file to change before restarting|Failed to compile|Compilation failed',
+  caseSensitive: false,
+);
+final _buildingLine = RegExp(r'dotnet watch\b.*\bBuilding\b|\bFile changed\b|\bRestarting\b', caseSensitive: false);
+
+/// Klasyfikuje linię logu (`dotnet watch`, Vite, Next.js, Angular…) — bez stanu.
+PreviewBuildLine classifyPreviewBuildLine(String line) {
+  if (_failedLine.hasMatch(line)) return PreviewBuildLine.failed;
+  if (_errorLine.hasMatch(line)) return PreviewBuildLine.error;
+  if (_buildingLine.hasMatch(line)) return PreviewBuildLine.building;
+  return PreviewBuildLine.other;
 }

@@ -65,23 +65,31 @@ final _commands = [
   _Command('sound', 'so', tr('sound [on|off]'), tr('dźwięki (sygnał terminala po buildzie; to samo ustawienie co w oknie)')),
   _Command('language', 'la', tr('language [auto|pl|en|de|cs]'), tr('język poleceń (bez argumentu: pokaż)')),
   _Command('doctor', 'dr', 'doctor', tr('sprawdza, czy wszystko jest gotowe')),
-  _Command('version', 'v', 'version', 'wersja'),
+  _Command('version', 'v', 'version', tr('wersja RemoteAppTester')),
 ];
 
 String? _resolveCommand(String word) =>
     _commands.where((c) => c.name == word || c.alias == word).firstOrNull?.name;
 
 String _usage(CommandHistory history) {
-  final width = _commands.map((c) => c.usage.length).reduce((a, b) => a > b ? a : b);
+  // Długie użycie (np. `options`) w osobnej linii — tabela mieści się w zwykłym terminalu.
+  const maxWidth = 46;
+  final width = _commands.map((c) => c.usage.length).where((l) => l <= maxWidth).reduce((a, b) => a > b ? a : b);
   final buffer = StringBuffer()
     ..writeln(tr('RemoteAppTester {0} — buduje aplikacje i dostarcza je na telefon testowy.', [hostVersion]))
     ..writeln(Platform.isWindows ? tr('Na Windows główna jest aplikacja okienkowa RemoteAppTester; rt to narzędzie dla terminala i agentów AI.') : '')
     ..writeln(tr('Użycie: rt [--home <katalog>] <polecenie> [opcje]      (rt = remoteapptester)'))
     ..writeln()
-    ..writeln('  Skrót  ${tr('Polecenie').padRight(width)}  Opis')
+    ..writeln('  ${tr('Skrót').padRight(5)}  ${tr('Polecenie').padRight(width)}  ${tr('Opis')}')
     ..writeln('  ─────  ${'─' * width}  ${'─' * 40}');
   for (final c in _commands) {
-    buffer.writeln('  ${c.alias.padRight(5)}  ${c.usage.padRight(width)}  ${c.summary}');
+    if (c.usage.length > width) {
+      buffer
+        ..writeln('  ${c.alias.padRight(5)}  ${c.usage}')
+        ..writeln('  ${''.padRight(5)}  ${''.padRight(width)}  ${c.summary}');
+    } else {
+      buffer.writeln('  ${c.alias.padRight(5)}  ${c.usage.padRight(width)}  ${c.summary}');
+    }
   }
   buffer
     ..writeln()
@@ -109,7 +117,7 @@ Future<int> runCli(List<String> rawArgs) async {
   final cwd = Directory(_takeOption(args, '--cwd') ?? Directory.current.path).absolute.path;
   final home = _takeOption(args, '--home') ?? defaultHostHome();
   final invertQr = args.remove('--invert-qr');
-  if (args.isNotEmpty && const {'v', 'version', '--version'}.contains(args.first)) return _version();
+  if (args.isNotEmpty && const {'v', 'version', '--version', '-v'}.contains(args.first)) return _version();
   // Polecenia agenta nie dotykają danych RemoteAppTestera — tylko plików w folderze projektu.
   if (args.isNotEmpty) {
     switch (args.first) {
@@ -262,7 +270,20 @@ int _init(List<String> args) {
 }
 
 Future<int> _serve() async {
-  final runtime = await HostRuntime.start();
+  final controlPort = File(hostConfigPath).existsSync() ? resolveControlPort(HostConfig.load(hostConfigPath)) : defaultListenPort + 1;
+  if (await _isListening(InternetAddress.loopbackIPv4, controlPort)) {
+    stderr.writeln(_alreadyRunningText(controlPort));
+    return 1;
+  }
+  final HostRuntime runtime;
+  try {
+    runtime = await HostRuntime.start();
+  } on SocketException catch (e) {
+    stderr.writeln(e.osError?.errorCode == 98 || e.osError?.errorCode == 10048 || '${e.osError}'.contains('in use')
+        ? _alreadyRunningText(e.port ?? controlPort)
+        : tr('Nie można uruchomić serwera: {0}', [e.message]));
+    return 1;
+  }
   stdout.writeln(tr('RemoteAppTester działa. {0}', [runtime.phoneServerMessage ?? '']));
   final sub = runtime.onStateChange.listen((_) => stdout.writeln(runtime.phoneServerMessage));
   stdout.writeln(tr('Lokalny wyzwalacz: 127.0.0.1:{0} (rt b w folderze projektu). Projekty: {1}.', [runtime.controlPort, runtime.store.projects().length]));
@@ -534,6 +555,11 @@ int _language(List<String> args) {
   return 0;
 }
 
+/// Port zajęty — zwykle RemoteAppTester już działa (usługa systemd albo aplikacja okienkowa).
+String _alreadyRunningText(int port) => Platform.isWindows
+    ? tr('RemoteAppTester już działa (port {0} zajęty) — zwykle jako aplikacja okienkowa. Drugi serwer nie jest potrzebny.', [port])
+    : tr('RemoteAppTester już działa jako usługa (port {0} zajęty) — nie trzeba uruchamiać rt s. Stan: systemctl status remoteapptester; restart: sudo systemctl restart remoteapptester; log: journalctl -u remoteapptester -f', [port]);
+
 int _projects(ProjectStore store) {
   final projects = store.projects();
   if (projects.isEmpty) {
@@ -552,7 +578,10 @@ int _projects(ProjectStore store) {
       GuideStatus.invalid => tr('błąd w bloku komend'),
     };
     final name = pr.name.length > nameWidth ? '${pr.name.substring(0, nameWidth - 1)}…' : pr.name;
-    stdout.writeln('  ${name.padRight(nameWidth)}  ${tr(kindName(pr.kind)).padRight(16)}  ${(pr.profile()?.name ?? '—').padRight(12)}  $guide');
+    final recipe = pr.directory.existsSync() ? previewRecipeFor(pr) : null;
+    final type = isWebApp(pr, recipe: recipe) ? 'Web (${recipe!.kind})' : tr(kindName(pr.kind));
+    final variant = isWebApp(pr, recipe: recipe) ? tr('podgląd') : (pr.profile()?.name ?? '—');
+    stdout.writeln('  ${name.padRight(nameWidth)}  ${type.padRight(16)}  ${variant.padRight(12)}  $guide');
   }
   return 0;
 }
@@ -748,7 +777,7 @@ Future<int> _signal(List<String> args, String cwd) async {
   final start = Directory(args.isEmpty ? cwd : p.absolute(cwd, args.first));
   final root = start.existsSync() ? findProjectRoot(start) : null;
   if (root == null) {
-    stderr.writeln(tr('To nie jest folder projektu RemoteAppTester (brak {0} w {1} i wyżej).', [agentGuideFileName, start.path]));
+    stderr.writeln(notAProjectText(start.path));
     return 1;
   }
   final request = _newRequestId();
@@ -793,7 +822,7 @@ Future<int> _push(List<String> args, String cwd) async {
   final given = args.isEmpty ? null : File(p.absolute(cwd, args.first));
   final root = findProjectRoot(Directory(cwd)) ?? (given == null ? null : findProjectRoot(given.parent));
   if (root == null) {
-    stderr.writeln(tr('To nie jest folder projektu RemoteAppTester (brak {0} w {1} i wyżej).', [agentGuideFileName, cwd]));
+    stderr.writeln(notAProjectText(cwd));
     return 1;
   }
   final apk = given ?? _newestApk(root);
@@ -841,7 +870,7 @@ int _status(List<String> args, String cwd) {
   final start = Directory(args.isEmpty ? cwd : p.absolute(cwd, args.first));
   final root = start.existsSync() ? findProjectRoot(start) : null;
   if (root == null) {
-    stderr.writeln(tr('To nie jest folder projektu RemoteAppTester (brak {0} w {1} i wyżej).', [agentGuideFileName, start.path]));
+    stderr.writeln(notAProjectText(start.path));
     return 1;
   }
   final status = readAgentStatus(root);
@@ -999,4 +1028,37 @@ Future<void> _waitForShutdownSignal() {
   subs.add(ProcessSignal.sigint.watch().listen(finish));
   if (!Platform.isWindows) subs.add(ProcessSignal.sigterm.watch().listen(finish));
   return done.future;
+}
+
+/// Domyślny folder projektów hosta na Linuxie (deploy/linux/install.sh).
+const linuxProjectsRoot = '/srv/remoteapptester/projects';
+
+/// Komunikat dla agenta, który pracuje poza folderem przypisanym do RemoteAppTestera
+/// (np. we własnym klonie repozytorium): wskazuje przypisany folder o tej samej nazwie.
+/// Bez dostępu do danych RemoteAppTestera — tylko pliki widoczne dla każdego.
+String notAProjectText(String path, {String projectsRoot = linuxProjectsRoot}) {
+  final lines = [tr('To nie jest folder projektu RemoteAppTester (brak {0} w {1} i wyżej).', [agentGuideFileName, path])];
+  final rootDir = Directory(projectsRoot);
+  final assigned = <String>[];
+  try {
+    if (rootDir.existsSync()) {
+      for (final d in rootDir.listSync(followLinks: false).whereType<Directory>()) {
+        if (File(p.join(d.path, agentGuideFileName)).existsSync()) assigned.add(d.path);
+      }
+    }
+  } on FileSystemException {
+    // brak uprawnień do listy — zostaje sam komunikat
+  }
+  assigned.sort();
+  final name = p.basename(p.normalize(path)).toLowerCase();
+  final match = assigned.where((d) => p.basename(d).toLowerCase() == name).firstOrNull;
+  if (match != null) {
+    lines
+      ..add(tr('Ten projekt jest w RemoteAppTester w folderze: {0}', [match]))
+      ..add(tr('Wprowadź (albo pobierz: git pull) zmiany w tym folderze i wyślij sygnał stamtąd: cd "{0}" && rt sg -m "co zmieniono" --build --wait', [match]));
+  } else if (assigned.isNotEmpty) {
+    lines.add(tr('Projekty przypisane do RemoteAppTester: {0}', [assigned.join(', ')]));
+  }
+  lines.add(tr('Nie przypisuj folderu sam (rt a wymaga uprawnień administratora) — poproś o to użytkownika.'));
+  return lines.join('\n');
 }

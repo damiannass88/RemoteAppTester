@@ -4,7 +4,7 @@ import '../generated/remote_tester.pbgrpc.dart';
 import '../i18n.dart';
 
 /// Ikona i opis typu projektu.
-IconData projectKindIcon(Project project) => switch (project.kind) {
+IconData projectKindIcon(Project project) => project.webApp ? Icons.public : switch (project.kind) {
       ProjectKind.FLUTTER || ProjectKind.ANDROID_GRADLE => Icons.phone_android,
       ProjectKind.REACT_NATIVE || ProjectKind.CAPACITOR => Icons.web_asset,
       _ => Icons.folder,
@@ -12,6 +12,13 @@ IconData projectKindIcon(Project project) => switch (project.kind) {
 
 /// Status projektu dla pilota: trwający build, ostatni wynik, wariant.
 String projectSubtitle(Project project) {
+  if (project.webApp) {
+    return [
+      if (project.changesPending) tr('nowe zmiany'),
+      projectKindLabel(project),
+      project.previewRunning ? tr('strona działa') : tr('strona zatrzymana'),
+    ].join(' · ');
+  }
   if (project.specError.isNotEmpty) return project.specError;
   final parts = <String>[if (project.changesPending) tr('nowe zmiany'), projectKindLabel(project)];
   if (project.building) {
@@ -40,6 +47,7 @@ String timeAgo(int unixMs) {
 }
 
 String projectKindLabel(Project project) {
+  if (project.webApp) return tr('Strona {0}', [project.previewKind]);
   return switch (project.kind) {
     ProjectKind.FLUTTER => tr('Flutter'),
     ProjectKind.ANDROID_GRADLE => tr('Android'),

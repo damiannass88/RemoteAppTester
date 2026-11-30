@@ -85,11 +85,12 @@ class HostAgentService extends HostAgentServiceBase {
     final history = last == null ? store.history(project.id, limit: 1).firstOrNull : null;
     final lastArtifact = _lastArtifactIdFor(project, deviceId);
     final preview = project.directory.existsSync() ? previewRecipeFor(project) : null;
+    final web = isWebApp(project, recipe: preview);
     return Project(
       projectId: project.id,
       displayName: project.name,
       kind: project.kind,
-      installableOnPhone: issue == null,
+      installableOnPhone: issue == null && !web,
       profiles: [for (final p in project.profiles) p.name],
       defaultProfile: project.profile()?.name ?? '',
       specError: issue ?? '',
@@ -116,6 +117,7 @@ class HostAgentService extends HostAgentServiceBase {
       previewAvailable: previews != null && project.preview && preview != null,
       previewKind: preview?.kind ?? '',
       previewRunning: previews?.isRunning(project.id) ?? false,
+      webApp: web,
     );
   }
 

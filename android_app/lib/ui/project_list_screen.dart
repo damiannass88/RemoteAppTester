@@ -13,6 +13,7 @@ import 'add_project_screen.dart';
 import 'build_log_screen.dart';
 import 'delivery_banner.dart';
 import 'info_screen.dart';
+import 'preview_screen.dart';
 import 'project_detail_screen.dart';
 import 'project_kind_ui.dart';
 import 'settings_screen.dart';
@@ -222,6 +223,9 @@ class _ProjectListScreenState extends State<ProjectListScreen> {
                   onBuild: (profile) => _open(project, profile: profile),
                   onInstallLast: () => _installLast(project),
                   onWatch: () => _open(project, watch: project.activeBuildId),
+                  onOpenSite: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => PreviewScreen(client: widget.client, project: project)))
+                      .then((_) => _silentRefresh()),
                 ),
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(
@@ -308,6 +312,7 @@ class _ProjectActions extends StatelessWidget {
     required this.onBuild,
     required this.onInstallLast,
     required this.onWatch,
+    required this.onOpenSite,
   });
 
   final Project project;
@@ -315,6 +320,7 @@ class _ProjectActions extends StatelessWidget {
   final void Function(String profile) onBuild;
   final VoidCallback onInstallLast;
   final VoidCallback onWatch;
+  final VoidCallback onOpenSite;
 
   @override
   Widget build(BuildContext context) {
@@ -327,6 +333,8 @@ class _ProjectActions extends StatelessWidget {
           onInstallLast();
         } else if (value == 'watch') {
           onWatch();
+        } else if (value == 'site') {
+          onOpenSite();
         } else if (value == 'launch') {
           final ok = await ApkInstaller.launch(project.projectId);
           if (!ok && context.mounted) {
@@ -336,7 +344,18 @@ class _ProjectActions extends StatelessWidget {
           }
         }
       },
-      itemBuilder: (_) => [
+      itemBuilder: (_) => project.webApp
+          ? [
+              PopupMenuItem(
+                value: 'site',
+                enabled: project.previewAvailable,
+                child: ListTile(
+                  leading: const Icon(Icons.open_in_browser),
+                  title: Text(project.previewRunning ? tr('Otwórz stronę') : tr('Uruchom i otwórz stronę')),
+                ),
+              ),
+            ]
+          : [
         for (final profile in project.profiles)
           PopupMenuItem(
             value: 'build:$profile',
