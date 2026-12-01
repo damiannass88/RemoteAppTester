@@ -26,6 +26,9 @@ $repoDir = Split-Path $hostDir -Parent
 $desktopDir = Join-Path $repoDir 'desktop_app'
 
 function Invoke-Checked($what, [scriptblock]$block) {
+    # Windows PowerShell 5.1 zamienia każdą linię stderr narzędzia (np. ostrzeżenie Javy z Gradle)
+    # w błąd, który przy 'Stop' przerywa skrypt — o wyniku decyduje tylko kod wyjścia.
+    $ErrorActionPreference = 'Continue'
     & $block
     if ($LASTEXITCODE -ne 0) { throw "$what nie powiodło się (kod $LASTEXITCODE)." }
 }
@@ -68,7 +71,7 @@ try {
         # Czysty katalog wyjściowy — bez bibliotek pozostałych po wcześniejszych buildach.
         $releaseDir = Join-Path $desktopDir 'build\windows\x64\runner\Release'
         if (Test-Path $releaseDir) { Remove-Item -Recurse -Force $releaseDir }
-        flutter build windows --release
+        & { $ErrorActionPreference = 'Continue'; flutter build windows --release }
         if ($LASTEXITCODE -ne 0) {
             throw 'Budowanie aplikacji okienkowej nie powiodło się. Jeśli komunikat mówi o "symlink support", ' +
                 'włącz tryb dewelopera Windows (Ustawienia → System → Dla deweloperów) i uruchom ponownie.'
