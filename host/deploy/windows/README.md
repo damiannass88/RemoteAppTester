@@ -25,15 +25,18 @@ Options (`install.cmd -Option`): `-NoAutostart`, `-NoFirewall`, `-NoShortcuts`, 
 `-NoLaunch`, `-Port 47051`.
 
 **Tailscale access rules (ACL).** If your Tailscale admin panel (Access controls) has your own rules
-instead of the default "everyone to everyone", allow the phones to reach the RemoteAppTester port
-(default **47051**; up to version 0.6 it was 50051). The **Phones → Generate JSON for Tailscale**
+instead of the default "everyone to everyone", allow the phones to reach the RemoteAppTester ports
+(service: default **47051**; up to version 0.6 it was 50051). The **Phones → Generate JSON for Tailscale**
 button (or `rt acl`) builds a ready policy from the devices in your Tailscale network, e.g.:
 
 ```json
-"grants": [{"src": ["<phone IP>"], "dst": ["<computer IP>"], "ip": ["tcp:47051"]}]
+"grants": [{"src": ["<phone IP>"], "dst": ["<computer IP>"], "ip": ["tcp:47051", "tcp:47100-47109"]}]
 ```
 
 Without it the phone gets "Connection timed out", even though Tailscale shows a connection.
+**Website preview** (since 0.7) uses its own ports, **47100–47109** by default (`preview_port` in the
+configuration). Without them the app connects, but the page itself does not open. If you pasted the
+rules before version 0.7, generate them again or add `tcp:47100-47109` yourself.
 
 **New project from the phone.** The "New project" button in the phone app creates a Flutter project
 or an empty folder, or assigns a free folder. It always works inside the computer's projects folder

@@ -10,15 +10,23 @@
       RemoteAppTester\                          <- aplikacja okienkowa (RemoteAppTester.exe)
         cli\bin\rt.exe, remoteapptester.exe     <- narzędzie terminala dla agentów AI
       RemoteAppTester-android-<wersja>.apk      <- z -WithAndroid
+    RemoteAppTester-android-<wersja>.apk + .sha256  <- z -WithAndroid, załącznik wydania
+  APK jest podpisywany kluczem wydania z android_app\android\key.properties (docs/PUBLISHING.md).
+  Bez tego pliku budowanie przerywa się — telefony z wersją z GitHuba nie przyjęłyby aktualizacji
+  podpisanej innym kluczem. -DebugKey świadomie buduje APK z kluczem debug (tylko do testów).
   Wymaga: Flutter (Windows desktop), Visual Studio C++ i trybu dewelopera Windows
   (dowiązania symboliczne wtyczek) — tylko na komputerze, który buduje paczkę.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tool\build_release.ps1 -WithAndroid
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tool\build_release.ps1 -WithAndroid -DebugKey
 #>
 [CmdletBinding()]
 param(
-    [switch]$WithAndroid
+    [switch]$WithAndroid,
+    # APK z kluczem debug zamiast klucza wydania — tylko do testów, nigdy do publikacji.
+    [switch]$DebugKey
 )
 $ErrorActionPreference = 'Stop'
 $hostDir = Split-Path $PSScriptRoot -Parent
@@ -48,6 +56,12 @@ try {
     }
     foreach ($file in $versions.Keys) {
         if ($versions[$file] -ne $version) { throw "Wersja w $file ($($versions[$file])) różni się od wersji hosta ($version)." }
+    }
+
+    $keyProperties = Join-Path $repoDir 'android_app\android\key.properties'
+    if ($WithAndroid -and -not $DebugKey -and -not (Test-Path $keyProperties)) {
+        throw "Brak $keyProperties — APK zostałby podpisany kluczem debug i telefony z wersją z GitHuba " +
+            'nie przyjęłyby aktualizacji. Utwórz plik według docs/PUBLISHING.md (punkt 1) albo dodaj -DebugKey (tylko testy).'
     }
 
     $release = Join-Path $hostDir 'build\release'
@@ -80,10 +94,22 @@ try {
     Copy-Item -Recurse (Join-Path $desktopDir 'build\windows\x64\runner\Release\*') $app
 
     if ($WithAndroid) {
-        Write-Host '3/3 Aplikacja Android (release, klucz debug — wyłącznie do testów)...'
+        if ($DebugKey) {
+            Write-Host '3/3 Aplikacja Android (klucz debug — wyłącznie do testów, nie publikuj)...'
+        } else {
+            Write-Host '3/3 Aplikacja Android (podpis kluczem wydania z key.properties)...'
+        }
         Push-Location (Join-Path $repoDir 'android_app')
         try {
-            Invoke-Checked 'Budowanie APK' { flutter build apk --release --target-platform android-arm64 }
+            if ($DebugKey -and (Test-Path $keyProperties)) {
+                # Gradle wybiera klucz wydania, gdy plik istnieje — na czas budowania odkładamy go na bok.
+                Move-Item $keyProperties "$keyProperties.off"
+            }
+            try {
+                Invoke-Checked 'Budowanie APK' { flutter build apk --release --target-platform android-arm64 }
+            } finally {
+                if (Test-Path "$keyProperties.off") { Move-Item "$keyProperties.off" $keyProperties }
+            }
         } finally { Pop-Location }
         Copy-Item (Join-Path $repoDir 'android_app\build\app\outputs\flutter-apk\app-release.apk') (Join-Path $out "RemoteAppTester-android-$version.apk")
     }
@@ -105,6 +131,15 @@ try {
     Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip
     $zipHash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
     Set-Content -Path "$zip.sha256" -Value "$zipHash  $(Split-Path $zip -Leaf)" -Encoding Ascii
+
+    $apk = Join-Path $out "RemoteAppTester-android-$version.apk"
+    if (Test-Path $apk) {
+        # Załącznik wydania obok paczek, z własną sumą (jak .zip i .tar.gz).
+        $apkRelease = Join-Path $release (Split-Path $apk -Leaf)
+        Copy-Item -Force $apk $apkRelease
+        $apkHash = (Get-FileHash -Algorithm SHA256 $apkRelease).Hash.ToLowerInvariant()
+        Set-Content -Path "$apkRelease.sha256" -Value "$apkHash  $(Split-Path $apkRelease -Leaf)" -Encoding Ascii
+    }
 
     Write-Host ''
     Write-Host "Gotowe: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"

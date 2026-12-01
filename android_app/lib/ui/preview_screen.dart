@@ -42,6 +42,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
   bool _disconnected = false;
   bool _showLog = false;
 
+  /// Port strony, z którym WebView nie mógł się połączyć (zwykle brak portu podglądu w regułach
+  /// dostępu Tailscale); null, gdy strona się wczytała.
+  int? _unreachablePort;
+
   /// Kompilacja nie powiodła się — serwer czeka na poprawkę w kodzie.
   bool _buildFailed = false;
 
@@ -199,10 +203,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
           onProgress: (p) {
             if (mounted) setState(() => _progress = p);
           },
-          onPageStarted: (_) => controller.runJavaScript(_viewportScript).catchError((_) {}),
+          onPageStarted: (_) {
+            if (mounted && _unreachablePort != null) setState(() => _unreachablePort = null);
+            controller.runJavaScript(_viewportScript).catchError((_) {});
+          },
           onPageFinished: (_) => controller.runJavaScript('$_viewportScript\n$_errorHook').catchError((_) {}),
           onHttpError: (e) => _addConsole('[http] ${e.response?.statusCode ?? '?'} ${_withoutToken(e.request?.uri.toString() ?? '')}'),
-          onWebResourceError: (e) => _addConsole('[sieć] ${e.description} ${_withoutToken(e.url ?? '')}'),
+          onWebResourceError: (e) {
+            _addConsole('[sieć] ${e.description} ${_withoutToken(e.url ?? '')}');
+            final blocked = e.errorType == WebResourceErrorType.connect || e.errorType == WebResourceErrorType.timeout;
+            if (mounted && blocked && e.isForMainFrame != false) {
+              setState(() => _unreachablePort = Uri.tryParse(e.url ?? _url ?? '')?.port);
+            }
+          },
           onSslAuthError: _onSslError,
         ));
       final platform = controller.platform;
@@ -373,6 +386,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     ? tr('Połączenie przerwane — łączę ponownie…')
                     : tr('Utracono połączenie z komputerem — strona może być nieaktualna.')),
                 actions: [TextButton(onPressed: _connect, child: Text(tr('Połącz ponownie')))],
+              ),
+            if (running && !_showLog && _unreachablePort != null)
+              MaterialBanner(
+                leading: const Icon(Icons.lock_clock_outlined),
+                content: Text(tr('Telefon nie może otworzyć strony na porcie {0}.\nJeśli w Tailscale masz własne reguły dostępu (ACL), dopisz porty podglądu stron (domyślnie tcp:47100-47109). Gotowy JSON: „rt acl” na serwerze albo Telefony → Generuj JSON dla Tailscale na komputerze.', ['$_unreachablePort'])),
+                actions: [TextButton(onPressed: () => _web?.reload(), child: Text(tr('Odśwież')))],
               ),
             Expanded(
               child: running && !_showLog

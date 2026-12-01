@@ -122,6 +122,7 @@ Więcej: zakładka **Informacje** w aplikacji (także `rt info`) i [SECURITY.md]
 | Objaw | Najczęstsza przyczyna | Co zrobić |
 |---|---|---|
 | Telefon: „Connection timed out” | bateria ograniczona, Tailscale wyłączony albo reguły dostępu Tailscale (ACL) | bateria „Bez ograniczeń” dla obu aplikacji; Tailscale włączony; reguły: `rt acl` albo przycisk „Generuj JSON dla Tailscale” |
+| Podgląd strony: aplikacja się łączy, ale strona się nie otwiera | reguły dostępu Tailscale (ACL) bez portów podglądu | dopisz `tcp:47100-47109` albo wygeneruj reguły ponownie (`rt acl`) |
 | Telefon nie widzi komputera po zmianie sieci | chwilowe zerwanie | poczekaj kilkanaście sekund, aplikacja łączy się sama |
 | Build się nie udał | błąd w kodzie albo brak narzędzi | otwórz log na telefonie i wklej agentowi ostatnie linie: „Build nie przechodzi, popraw” |
 | Agent: `rt: command not found` albo kod 3 | usługa RemoteAppTester nie działa albo konto agenta nie jest w grupie | `sudo systemctl status remoteapptester`; `sudo bash install.sh --add-user <konto>` |

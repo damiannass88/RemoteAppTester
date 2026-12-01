@@ -298,6 +298,12 @@ dostępnej tylko dla RemoteAppTestera, a w folderze plik z wytycznymi dla agent�
 - [x] Telefon: ustawienie „Instaluj nowe wersje automatycznie” dla wszystkich projektów, domyślnie
       wyłączone (pytaj) — pasek o zgodzie Androida tylko przy włączonej automatycznej instalacji.
 - [x] `rt s` przy działającej usłudze: czytelny komunikat zamiast wyjątku; `rt -v`; węższa pomoc `rt`.
+- [x] Reguły dostępu Tailscale: podgląd stron potrzebuje portów 47100–47109 obok 47051 — opisane
+      w README paczek, SECURITY i poradniku; telefon pokazuje wskazówkę, gdy strona podglądu nie odpowiada
+      (port zablokowany), a `rt acl` wypisuje oba zakresy portów.
+- [x] `build_release.ps1`: bez `key.properties` przerywa budowanie APK (inaczej klucz debug i brak
+      aktualizacji z wersji z GitHuba; `-DebugKey` tylko do testów); APK z `.sha256` obok paczek;
+      ostrzeżenia narzędzi na stderr nie przerywają budowania w Windows PowerShell 5.1.
 
 ## Faza 6 — Kolejne technologie
 
