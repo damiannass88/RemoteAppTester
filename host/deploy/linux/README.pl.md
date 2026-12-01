@@ -36,15 +36,18 @@ Bez terminala (np. cloud-init) zgodę daje opcja `--accept-android-licenses`. Be
 Instalacja bez terminala (np. cloud-init): `TS_AUTHKEY=... sudo -E bash install.sh --no-pair`.
 
 **Reguły dostępu Tailscale (ACL).** Jeśli w panelu Tailscale (Access controls) masz własne reguły
-zamiast domyślnego „wszyscy do wszystkich”, dodaj dostęp telefonów do portu RemoteAppTestera
-(domyślnie **47051**; do wersji 0.6 było 50051). `sudo rt acl` (z `--with <komputer>` dla kolejnych komputerów z RemoteAppTesterem) tworzy
+zamiast domyślnego „wszyscy do wszystkich”, dodaj dostęp telefonów do portów RemoteAppTestera
+(usługa: domyślnie **47051**; do wersji 0.6 było 50051). `sudo rt acl` (z `--with <komputer>` dla kolejnych komputerów z RemoteAppTesterem) tworzy
 gotową politykę z urządzeń Twojej sieci Tailscale, np.:
 
 ```json
-"grants": [{"src": ["<IP telefonu>"], "dst": ["<IP komputera>"], "ip": ["tcp:47051"]}]
+"grants": [{"src": ["<IP telefonu>"], "dst": ["<IP komputera>"], "ip": ["tcp:47051", "tcp:47100-47109"]}]
 ```
 
 Bez tego telefon dostaje „Connection timed out”, choć Tailscale pokazuje połączenie.
+**Podgląd stron** (od 0.7) używa osobnych portów, domyślnie **47100–47109** (`preview_port`
+w konfiguracji). Bez nich aplikacja się łączy, ale sama strona się nie otwiera. Jeśli reguły były
+wklejone przed wersją 0.7, wygeneruj je ponownie albo dopisz `tcp:47100-47109`.
 
 **Nowy projekt z telefonu.** W aplikacji na telefonie przycisk „Nowy projekt” tworzy projekt
 Flutter albo pusty folder, albo przypisuje wolny folder — zawsze w katalogu projektów

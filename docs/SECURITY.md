@@ -54,7 +54,8 @@
       żądaniu; wszystkie wywołania z telefonu przez `AgentClient`, żeby podpisu nie dało się
       pominąć.
 - [ ] **Tailscale ACL** — dla każdego hosta: grant tylko telefon(y) → host na porcie usługi
-      (domyślnie `tcp:47051`), reszta zabroniona. `rt acl` / przycisk „Generuj JSON dla Tailscale”
+      (domyślnie `tcp:47051`) i portach podglądu stron (domyślnie `tcp:47100-47109`), reszta
+      zabroniona. `rt acl` / przycisk „Generuj JSON dla Tailscale”
       przygotowuje politykę.
 - [ ] **Windows Firewall** — reguła przychodząca na port usługi, zawężona do adresu telefonu
       w tailnecie (osobna warstwa od ACL; bez niej Windows po cichu blokuje telefon).

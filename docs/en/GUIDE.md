@@ -120,6 +120,7 @@ More: the **Info** tab in the app (also `rt info`) and [SECURITY.md](SECURITY.md
 | Symptom | Most common cause | What to do |
 |---|---|---|
 | Phone: "Connection timed out" | battery restrictions, Tailscale off, or Tailscale access rules (ACL) | battery "Unrestricted" for both apps; Tailscale on; rules: `rt acl` or the "Generate JSON for Tailscale" button |
+| Website preview: the app connects but the page does not open | Tailscale access rules (ACL) without the preview ports | add `tcp:47100-47109` or generate the rules again (`rt acl`) |
 | Phone does not see the computer after changing networks | a short disconnect | wait a few seconds; the app reconnects by itself |
 | Build failed | a bug in the code or missing tools | open the log on the phone and paste the last lines to the agent: "The build fails, fix it" |
 | Agent: `rt: command not found` or exit code 3 | the RemoteAppTester service is not running, or the agent's account is not in the group | `sudo systemctl status remoteapptester`; `sudo bash install.sh --add-user <account>` |

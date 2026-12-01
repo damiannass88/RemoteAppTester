@@ -26,7 +26,7 @@ your phone**, through your own private network. You test it, tell the agent what
 repeat. You can do all of it from your phone, wherever you are.
 
 > [!NOTE]
-> **Beta (0.6.x).** It works every day for its author, but expect rough edges. Use a test phone and
+> **Beta (0.7.x).** It works every day for its author, but expect rough edges. Use a test phone and
 > test projects. See the [disclaimer](#-disclaimer).
 
 ## 🔄 How it works

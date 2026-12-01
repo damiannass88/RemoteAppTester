@@ -388,7 +388,12 @@ Future<int> _tailscaleAcl(List<String> args) async {
   stdout.writeln(buildTailscalePolicy(phones: phones, computers: computers, port: port, previewPorts: config.preview.portRange));
   stderr
     ..writeln()
-    ..writeln(tr('Telefony: {0}. Komputery: {1}. Port: {2}.', [phones.isEmpty ? '—' : phones.map((d) => d.name).join(', '), computers.map((d) => d.name).join(', '), port]))
+    ..writeln(tr('Telefony: {0}. Komputery: {1}. Porty: {2} (usługa) i {3} (podgląd stron).', [
+      phones.isEmpty ? '—' : phones.map((d) => d.name).join(', '),
+      computers.map((d) => d.name).join(', '),
+      port,
+      config.preview.portRange,
+    ]))
     ..writeln(tr('Wklej w panelu Tailscale: Access controls → JSON editor. To zastępuje całą politykę — inne reguły dopisz ręcznie.'))
     ..writeln(tr('RemoteAppTester działa też na innym komputerze? Dodaj go: rt acl --with <nazwa>'));
   if (phones.isEmpty) stderr.writeln(tr('Brak telefonów w Tailscale — zaloguj Tailscale na telefonie tym samym kontem.'));

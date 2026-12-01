@@ -52,7 +52,8 @@
 - [x] HMAC-SHA256(pairing_secret, method‖payload‖timestamp‖nonce) in gRPC metadata on every request;
       all phone calls go through `AgentClient`, so the signature cannot be skipped.
 - [ ] **Tailscale ACL**: for each host, grant only the phone(s) → host on the service port
-      (default `tcp:47051`), everything else denied. `rt acl` / the "Generate JSON for Tailscale" button
+      (default `tcp:47051`) and the website preview ports (default `tcp:47100-47109`), everything
+      else denied. `rt acl` / the "Generate JSON for Tailscale" button
       prepares the policy.
 - [ ] **Windows Firewall**: an inbound rule for the service port, narrowed to the phone's tailnet
       address (a separate layer from the ACL; without it Windows silently blocks the phone).

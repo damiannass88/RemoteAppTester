@@ -60,7 +60,9 @@ computer, so it is not suitable for public releases.
 2. Tests: `cd host && dart test`, `cd desktop_app && flutter test`, `cd android_app && flutter test`.
 3. Packages: `host\tool\build_release.ps1 -WithAndroid` and `bash host/tool/build_release.sh`
    (Docker; for arm64 once: `docker run --privileged --rm tonistiigi/binfmt --install arm64`).
-4. Copy the APK from `host/build/release/windows/` next to the packages and compute its checksum.
+4. Check the APK signature: `apksigner verify --print-certs host/build/release/RemoteAppTester-android-<version>.apk`
+   must show your certificate, not "Android Debug" (the script copies the APK next to the packages and
+   computes its checksum; without `key.properties` it stops the build).
 5. `git tag v<version>` and `git push origin v<version>` (or create the tag in the release form).
 6. On the repository page: **Releases** (right-hand column) → **Draft a new release**
    (direct link: `https://github.com/damiannass88/RemoteAppTester/releases/new`) → tag `v<version>`,

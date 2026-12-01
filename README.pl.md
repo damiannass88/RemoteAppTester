@@ -26,7 +26,7 @@ Twoją prywatną sieć. Testujesz, mówisz agentowi, co poprawić, i tak w kół
 z telefonu, gdziekolwiek jesteś.
 
 > [!NOTE]
-> **Wersja beta (0.6.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
+> **Wersja beta (0.7.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
 > telefonu testowego i projektów testowych. Zobacz [zastrzeżenia](#-zastrzeżenia).
 
 ## 🔄 Jak to działa
