@@ -62,7 +62,7 @@ String agentSignalTemplate({DateTime? lastReceived}) => '''
 # (albo dopisz tu: deliver: "ścieżka/do/pliku.apk" względem tego folderu).
 # RemoteAppTester odczyta sygnał w ciągu kilku sekund i przywróci ten wzór;
 # wynik zapisze w $agentStatusFileName (albo: rt st).
-# Nie usuwaj tego pliku; dodaj go do .gitignore (razem z $agentStatusFileName i $agentPushFileName).
+# Nie usuwaj tego pliku. RemoteAppTester wyklucza go z gita sam (.git/info/exclude).
 ${lastReceived == null ? '' : '# Ostatni przyjęty sygnał: ${_stamp(lastReceived)}\n'}
 build: false
 message: ""

@@ -47,7 +47,8 @@ Directory _aspNetFolder(Directory home, String name) {
 void main() {
   group('build log lines', () {
     test('dotnet watch failure, errors and a new attempt are recognised', () {
-      expect(classifyPreviewBuildLine('dotnet watch ⏳ Waiting for a file to change before restarting ...'), PreviewBuildLine.failed);
+      expect(classifyPreviewBuildLine('dotnet watch ⏳ Waiting for a file to change before restarting ...'), PreviewBuildLine.waiting);
+      expect(classifyPreviewBuildLine('Build FAILED.'), PreviewBuildLine.failed);
       expect(classifyPreviewBuildLine('dotnet watch ❌ /p/X.razor(60,73): error RZ9979: Code blocks'), PreviewBuildLine.error);
       expect(classifyPreviewBuildLine('/p/Program.cs(3,1): error CS1002: ; expected [/p/App.csproj]'), PreviewBuildLine.error);
       expect(classifyPreviewBuildLine('dotnet watch 🔨 Building /p/App.csproj ...'), PreviewBuildLine.building);

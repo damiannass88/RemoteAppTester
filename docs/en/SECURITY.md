@@ -41,6 +41,27 @@
 | A forged delta base | the phone sends only the SHA-256 of its installed version; the host looks for it only among builds of the same project; the phone checks the checksum of the transferred file and of the assembled APK against the build's checksum, so a different APK than the one built cannot pass | works |
 | Private data leaking to the phone | the phone gets: folder name, type, progress, redacted log, the artifact; no disk paths or user names | works |
 
+## Web preview (0.8): HTTPS, secrets, screenshots
+
+Assessment of the 0.8.0 changes. The rule does not change: the preview is reachable only inside your
+Tailscale network, and every visit needs a one-time token from an authenticated RPC (then an HttpOnly cookie).
+
+| Change | Risk | Protection / decision | Status |
+|---|---|---|---|
+| HTTPS through `tailscale serve` (MagicDNS name, Let's Encrypt certificate from Tailscale) | the page is reachable by other devices in the tailnet | `serve`, never `funnel`, so the address stays inside the tailnet; the preview token and cookie still apply; the app server listens only on `127.0.0.1`; `rt acl` rules let only phones reach the preview ports | done |
+| Turning on HTTPS Certificates in Tailscale | the computer and tailnet name (e.g. `agents-vps.tail2ff74a.ts.net`) goes into the public Certificate Transparency log | it is a name, not access, because the address works only inside the tailnet. Do not give the computer a name that reveals anything confidential. The user's decision (Tailscale admin console) | accepted risk |
+| `tailscale set --operator=remoteapptester` | the service user can change this computer's Tailscale settings (`serve`, and `funnel` if the tailnet policy has the `funnel` attribute). A compromised service account could expose a port to the internet | RemoteAppTester sets only `serve` on its own preview ports and removes it when the preview stops. `rt acl` rules have no `funnel` attribute; if your policy has it (the default policy of new tailnets does), remove it unless you use Funnel. A person sets this once (`sudo` or `install.sh --preview-https`) | accepted risk |
+| Fallback without Tailscale HTTPS | no secure context for some APIs | the computer's certificate is checked against the pairing fingerprint (as before); "Open in Chrome" is hidden then (Chrome does not know that certificate) | done |
+| `RAT_PUBLIC_URL` / `RAT_PUBLIC_HOST` for the app | none (address without the token) | the token never goes into variables or the status (`public_url` has no token) | done |
+| A fixed port per project | cookies and passkeys shared between projects on the same host (same RP ID / host, different ports) | cookies do not separate ports, so projects on one host can see each other's cookies unless they use the `__Host-` prefix. The preview cookie is HttpOnly, has its own name for each preview and never reaches the app. Test accounts across projects are an accepted trade-off | accepted risk |
+| Preview variables (`rt env`) | a secret in the repository, a log or the status | values in `<data>/preview-env/<id>.env` (folder 700, file 600, owned by the service user); the agent's request goes through `.remoteapptester-env` (mode 640, service group), which RemoteAppTester deletes within ~3 s and replaces with names only; values of 4+ characters are replaced with `***` in the preview log and reports; the operations log stores names only; names that change how processes start are refused (`PATH`, `LD_*`, `DYLD_*`, `BASH_ENV`, `PORT`, `RAT_*`…) | done |
+| The agent and secrets | the agent (and any project code) can read the variables, because the app gets them at startup and the agent edits its code | `rt env` protects against commits and log leaks, not against the agent. Store test data only (a separate database, test keys) | accepted risk |
+| `.git/info/exclude` | none (local change, no commits) | patterns are only appended; links are skipped; the project's `.gitignore` is untouched | done |
+| Screenshot in a report | the image can show data from the page under test; a forged file | only the bug button takes it, and attaching can be switched off in the report dialog; the host accepts PNG/JPEG only (header check), ≤ 6 MB, saves it under its own name (date) in `.remoteapptester-feedback/`, refuses links, keeps the last 30; the file stays out of git | done |
+| Messages from the page to the app (pull to refresh) | the page under test calls the `RtPreview` channel | the channel understands only `pull:<number>` and `release:<number>`; worst case: the same page reloads | done |
+| Location and camera for the page | the page under test asks for phone data | first a RemoteAppTester dialog showing the page address, then the Android permission (asked only then); the permission is for that page only and is not remembered; the microphone is always refused | done |
+| "Open in Chrome" | the address with the token ends up in Chrome history | the token works only inside the tailnet and only while this preview runs (a new start = a new token) | accepted risk |
+
 ## Checklist
 
 ### Network and transport

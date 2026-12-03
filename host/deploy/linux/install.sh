@@ -13,6 +13,8 @@
 #   --skip-flutter         Bez Fluttera i Android SDK (zainstalujesz sam).
 #   --accept-android-licenses  Akceptuj licencje Android SDK bez pytania (instalacja bez terminala).
 #   --skip-tailscale       Bez Tailscale (np. masz własną konfigurację).
+#   --preview-https        Podgląd stron po HTTPS *.ts.net: użytkownik usługi zostaje operatorem
+#                          Tailscale (tailscale set --operator); HTTPS Certificates włącz w panelu.
 #   --no-login             Nie loguj do Tailscale; tylko instrukcje.
 #   --no-service           Bez usługi (uruchamiasz sam: rt s).
 #   --no-pair              Bez parowania telefonu na końcu.
@@ -30,7 +32,7 @@
 #   - ponowne uruchomienie = aktualizacja, bez utraty danych i sparowanych telefonów.
 set -euo pipefail
 
-HOST_VERSION="0.7.0"
+HOST_VERSION="0.8.0"
 APP_USER="remoteapptester"
 APP_HOME="/var/lib/remoteapptester"
 PROJECTS="/srv/remoteapptester/projects"
@@ -50,7 +52,7 @@ have_tty() { [ -r /dev/tty ] && [ -w /dev/tty ] && ( : </dev/tty ) 2>/dev/null; 
 
 opt_port=47051; opt_phone="$(m 'Mój telefon' 'My phone')"; opt_add_user=""
 opt_skip_flutter=0; opt_skip_tailscale=0; opt_no_login=0; opt_no_service=0; opt_no_pair=0
-opt_uninstall=0; opt_purge=0; opt_accept_licenses=0
+opt_uninstall=0; opt_purge=0; opt_accept_licenses=0; opt_preview_https=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) opt_port="$2"; shift 2 ;;
@@ -64,7 +66,8 @@ while [ $# -gt 0 ]; do
     --no-pair) opt_no_pair=1; shift ;;
     --uninstall) opt_uninstall=1; shift ;;
     --purge) opt_purge=1; shift ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    --preview-https) opt_preview_https=1; shift ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) die "$(m 'Nieznana opcja' 'Unknown option'): $1 (--help)" ;;
   esac
 done
@@ -220,14 +223,14 @@ install -m 755 "$src/bin/rt" "$INSTALL_DIR/bin/rt"
 install -m 644 "$src"/lib/* "$INSTALL_DIR/lib/"
 command -v restorecon >/dev/null 2>&1 && restorecon -R "$INSTALL_DIR" 2>/dev/null || true
 
-# "rt" zawsze działa na danych usługi; `rt sg`, `rt push`, `rt st` (agent) działają jako wywołujący,
-# bo czytają i zapisują tylko pliki w folderze projektu i niczego więcej nie potrzebują.
+# "rt" zawsze działa na danych usługi; `rt sg`, `rt push`, `rt st`, `rt env` (agent) działają jako
+# wywołujący, bo czytają i zapisują tylko pliki w folderze projektu i niczego więcej nie potrzebują.
 cat >/usr/local/bin/rt <<EOF
 #!/bin/sh
 orig="\$PWD"
 bin="$INSTALL_DIR/bin/rt"
 case "\${1:-}" in
-  sg|signal|pu|push|st|status|v|version|--version) exec "\$bin" --cwd "\$orig" "\$@" ;;
+  sg|signal|pu|push|st|status|e|env|v|version|--version) exec "\$bin" --cwd "\$orig" "\$@" ;;
 esac
 cd "$APP_HOME" 2>/dev/null || cd /
 run='. "$APP_HOME/.remoteapptester-env"; exec "\$0" "\$@"'
@@ -323,6 +326,20 @@ if [ "$opt_skip_tailscale" -eq 0 ]; then
     fi
     ts_up || warn "$(m 'Niepołączony. Uruchom: sudo tailscale up' 'Not connected. Run: sudo tailscale up')"
   fi
+  # Podgląd stron po HTTPS pod nazwą MagicDNS (passkey, geolokalizacja, ciasteczka Secure):
+  # usługa ustawia `tailscale serve` tylko dla swoich portów podglądu, nigdy `funnel`.
+  if [ "$opt_preview_https" -eq 1 ] && ts_up; then
+    if tailscale set --operator="$APP_USER" 2>/dev/null; then
+      ok "$(m "Podgląd HTTPS: $APP_USER może ustawiać tailscale serve." "HTTPS preview: $APP_USER can set up tailscale serve.")"
+    else
+      warn "$(m 'Nie udało się ustawić operatora Tailscale (stara wersja Tailscale?).' 'Could not set the Tailscale operator (old Tailscale version?).')"
+    fi
+    if tailscale status --json 2>/dev/null | tr -d '[:space:]' | grep -q '"CertDomains":\["'; then
+      ok "$(m 'Certyfikaty HTTPS Tailscale są włączone.' 'Tailscale HTTPS certificates are on.')"
+    else
+      warn "$(m 'Włącz MagicDNS i HTTPS Certificates: https://login.tailscale.com/admin/dns' 'Turn on MagicDNS and HTTPS Certificates: https://login.tailscale.com/admin/dns')"
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------- konfiguracja i usługa
@@ -414,5 +431,5 @@ echo "  sudo rt            $(m 'lista poleceń i ostatnio używane' 'command lis
 echo "  sudo rt n $(m 'nazwa' 'name') --flutter   $(m 'nowy projekt' 'new project')"
 echo "  sudo rt a $(m 'folder' 'folder')           $(m 'przypisz istniejący folder' 'add an existing folder')"
 echo "  sudo rt o          $(m 'opcje projektu' 'project options')"
-echo "  $(m 'Podgląd stron www z telefonu: zwykły HTTPS *.ts.net po' 'Web preview from the phone: regular HTTPS *.ts.net after'): sudo tailscale set --operator=$APP_USER"
+[ "$opt_preview_https" -eq 1 ] || echo "  $(m 'Podgląd stron po HTTPS *.ts.net (passkey, geolokalizacja):' 'Web preview over HTTPS *.ts.net (passkeys, geolocation):') sudo tailscale set --operator=$APP_USER  $(m '(albo instalator z --preview-https)' '(or the installer with --preview-https)')"
 echo "  sudo rt info       $(m 'przewodnik: bezpieczeństwo, agenci AI, sandbox' 'guide: security, AI agents, sandbox')"

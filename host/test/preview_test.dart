@@ -130,7 +130,7 @@ void main() {
       final first = await get('/page?x=1&$previewTokenParam=$token');
       expect(first.statusCode, HttpStatus.found);
       expect(first.headers.value('location'), '/page?x=1');
-      expect(first.headers['set-cookie']!.single, startsWith('$previewCookieName=$token; Path=/; HttpOnly'));
+      expect(first.headers['set-cookie']!.single, startsWith('${previewCookieFor(token)}=$token; Path=/; HttpOnly'));
 
       final page = await get('/page?x=1', cookie: '$previewCookieName=$token; theme=dark', method: 'POST', body: [1, 2, 3]);
       final text = await page.transform(utf8.decoder).join();

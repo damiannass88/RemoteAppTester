@@ -18,6 +18,7 @@ import '../generated/remote_tester.pbenum.dart';
 import '../i18n.dart';
 import '../security/secret_store.dart';
 import '../security/tls_identity.dart';
+import '../preview/preview_env.dart';
 import '../preview/preview_manager.dart';
 import '../server/host_runtime.dart';
 import '../store/project_store.dart';
@@ -60,6 +61,7 @@ final _commands = [
   _Command('signal', 'sg', tr('signal [-m "notatka"] [--build] [--wait] [--json]'), tr('agent AI: „skończyłem, są zmiany” (bez dostępu do RemoteAppTestera)')),
   _Command('push', 'pu', tr('push [plik.apk] [-m "notatka"] [--wait] [--installed] [--json]'), tr('agent AI: wysyła na telefony instalkę zbudowaną samodzielnie')),
   _Command('status', 'st', tr('status [folder] [--json]'), tr('agent AI: wynik ostatniego sygnału lub wysyłki')),
+  _Command('env', 'e', tr('env [set KLUCZ=wartość…|unset KLUCZ…]'), tr('zmienne środowiska podglądu web (poza repozytorium; bez sudo)')),
   _Command('history', 'h', tr('history [liczba]'), tr('ostatnio używane polecenia')),
   _Command('info', 'in', 'info', tr('przewodnik: bezpieczeństwo, agenci AI, sandbox, publikacja')),
   _Command('sound', 'so', tr('sound [on|off]'), tr('dźwięki (sygnał terminala po buildzie; to samo ustawienie co w oknie)')),
@@ -127,6 +129,8 @@ Future<int> runCli(List<String> rawArgs) async {
         return _push(args.sublist(1), cwd);
       case 'status' || 'st':
         return _status(args.sublist(1), cwd);
+      case 'env' || 'e':
+        return _env(args.sublist(1), cwd);
     }
   }
   final homeDir = Directory(home);
@@ -183,6 +187,7 @@ Future<int> runCli(List<String> rawArgs) async {
       'signal' => await _signal(args, cwd),
       'push' => await _push(args, cwd),
       'status' => _status(args, cwd),
+      'env' => await _env(args, cwd),
       'history' => _history(args, history),
       'doctor' => await _doctor(),
       'version' => _version(),
@@ -809,6 +814,7 @@ String _pushHelp() => [
       tr('  --installed  czeka też, aż telefony potwierdzą instalację'),
       tr('  --json       wynik jako jedna linia JSON (dla agentów i skryptów)'),
       tr('Kody wyjścia: 0 wysłane (z --installed: także potwierdzone), 1 odrzucone lub błąd, 2 przekroczony czas, 3 RemoteAppTester nie odebrał sygnału (nie działa?), 4 gotowe, ale żaden telefon nie dostał wersji, 64 złe użycie.'),
+      tr('Aplikacja web (rt sg --build --wait): 0 strona działa (także gdy żaden telefon nie ma otwartego podglądu — pole devices pokazuje, kto go ma), 1 błąd kompilacji albo startu; kod 4 dotyczy tylko instalek APK.'),
       '',
     ].join('\n');
 
@@ -888,6 +894,115 @@ int _status(List<String> args, String cwd) {
   return const {'done', 'queued', 'running'}.contains(status['state']) ? 0 : 1;
 }
 
+/// Pomoc `rt env --help`.
+String _envHelp() => [
+      tr('rt env                       nazwy zmiennych podglądu tego projektu (bez wartości)'),
+      tr('rt env set KLUCZ=wartość …   ustawia zmienne (KLUCZ bez „=” — wartość ze standardowego wejścia, bez echa)'),
+      tr('rt env unset KLUCZ …         usuwa zmienne'),
+      '',
+      tr('Wartości trafiają do pliku poza repozytorium (dane RemoteAppTestera, prawa 600) i są wstrzykiwane przy starcie podglądu. Nie pojawiają się w logu podglądu, statusie ani w folderze projektu; działający podgląd uruchamia się ponownie z nowymi wartościami.'),
+      tr('Kody wyjścia: 0 zapisane, 1 odrzucone, 3 RemoteAppTester nie odebrał prośby (nie działa?), 64 złe użycie.'),
+      '',
+    ].join('\n');
+
+/// `rt env` — zmienne środowiska podglądu (sekrety aplikacji) poza repozytorium. Jak `rt sg`:
+/// działa jako wywołujący, przez plik w folderze projektu, który RemoteAppTester od razu usuwa.
+Future<int> _env(List<String> args, String cwd) async {
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.write(_envHelp());
+    return 0;
+  }
+  final json = args.remove('--json');
+  final root = findProjectRoot(Directory(cwd));
+  if (root == null) {
+    stderr.writeln(notAProjectText(cwd));
+    return 1;
+  }
+  if (args.isEmpty || args.first == 'list' || args.first == 'ls') {
+    final template = readPreviewEnvTemplate(root);
+    final names = template?.names ?? const <String>[];
+    if (json) {
+      stdout.writeln(jsonEncode({'names': names}));
+    } else {
+      stdout.writeln(names.isEmpty
+          ? tr('Brak zmiennych podglądu w tym projekcie. Dodaj: rt env set KLUCZ=wartość')
+          : tr('Zmienne podglądu ({0}): {1}', [names.length, names.join(', ')]));
+    }
+    return 0;
+  }
+  final action = args.removeAt(0);
+  final set = <String, String>{};
+  final unset = <String>[];
+  if (action == 'set') {
+    for (final arg in args) {
+      final eq = arg.indexOf('=');
+      final name = eq < 0 ? arg : arg.substring(0, eq);
+      String value;
+      if (eq >= 0) {
+        value = arg.substring(eq + 1);
+      } else {
+        // Wartość spoza linii poleceń — nie trafi do historii powłoki ani listy procesów.
+        if (stdin.hasTerminal) {
+          stdout.write(tr('Wartość {0}: ', [name]));
+          stdin.echoMode = false;
+        }
+        try {
+          value = stdin.readLineSync(encoding: utf8) ?? '';
+        } finally {
+          if (stdin.hasTerminal) {
+            stdin.echoMode = true;
+            stdout.writeln();
+          }
+        }
+      }
+      set[name] = value;
+    }
+  } else if (action == 'unset' || action == 'rm') {
+    unset.addAll(args);
+  } else {
+    stderr.write(_envHelp());
+    return 64;
+  }
+  if (set.isEmpty && unset.isEmpty) {
+    stderr.write(_envHelp());
+    return 64;
+  }
+  for (final name in [...set.keys, ...unset]) {
+    final problem = previewEnvNameProblem(name);
+    if (problem != null) {
+      stderr.writeln(problem);
+      return 64;
+    }
+  }
+  final request = _newRequestId();
+  final file = writePreviewEnvRequest(root, PreviewEnvRequest(request: request, set: set, unset: unset));
+  final started = DateTime.now();
+  while (DateTime.now().difference(started) < agentPickupTimeout) {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final template = readPreviewEnvTemplate(root);
+    if (template == null || template.lastRequest != request) continue;
+    final ok = template.result == 'ok';
+    if (json) {
+      stdout.writeln(jsonEncode({'state': ok ? 'done' : 'rejected', 'message': template.result, 'names': template.names}));
+    } else if (ok) {
+      stdout.writeln(tr('Zapisano. Zmienne podglądu: {0}. Działający podgląd uruchomi się ponownie z nowymi wartościami.',
+          [template.names.isEmpty ? '-' : template.names.join(', ')]));
+    } else {
+      stderr.writeln(template.result);
+    }
+    return ok ? 0 : 1;
+  }
+  // Nikt nie odebrał — wartości nie mogą zostać w folderze projektu.
+  try {
+    if (file.existsSync() && file.readAsStringSync().contains(request)) file.deleteSync();
+  } on FileSystemException {
+    // już usunięty
+  }
+  final text = tr('RemoteAppTester nie odebrał prośby w {0} s — czy działa? (Linux: systemctl status remoteapptester; Windows: aplikacja RemoteAppTester)', [agentPickupTimeout.inSeconds]);
+  json ? stdout.writeln(jsonEncode({'state': 'not_picked_up', 'message': text})) : stderr.writeln(text);
+  return 3;
+}
+
 File? _newestApk(Directory root) {
   for (final pattern in const ['build/**/*.apk', '**/*.apk']) {
     final found = findArtifact(root, pattern);
@@ -949,7 +1064,10 @@ Future<int> _waitForResult(Directory root, String request, _AgentWait wait) asyn
       if (finished) {
         wait.json ? stdout.writeln(jsonEncode(status)) : _printStatus(status, header: false);
         if (state != 'done') return 1;
-        return devices.isEmpty ? 4 : 0;
+        // 4 = instalka gotowa, ale nikt jej nie dostał. Podgląd web niczego nie „dostarcza”:
+        // strona zawsze pokazuje bieżący kod, więc brak otwartego podglądu to nie błąd.
+        final delivery = status['action'] == 'build' || status['action'] == 'push';
+        return delivery && devices.isEmpty ? 4 : 0;
       }
     } else if (elapsed > agentPickupTimeout && !agentSignalConsumed(root, request)) {
       final text = tr('RemoteAppTester nie odebrał sygnału w {0} s — czy działa? (Linux: systemctl status remoteapptester; Windows: aplikacja RemoteAppTester)', [agentPickupTimeout.inSeconds]);
@@ -973,7 +1091,17 @@ void _printStatus(Map<String, Object?> status, {bool header = true}) {
       ..writeln('${status['project'] ?? ''}  ${status['action'] ?? ''}  ${status['state'] ?? ''}  ${status['updated_at'] ?? ''}')
       ..writeln('  ${status['message'] ?? ''}');
   }
-  for (final d in (status['devices'] as List? ?? const []).cast<Map<String, Object?>>()) {
+  final preview = status['action'] == 'preview';
+  if (preview && status['public_url'] != null) stdout.writeln(tr('  strona: {0}', [status['public_url']]));
+  final devices = (status['devices'] as List? ?? const []).cast<Map<String, Object?>>();
+  if (preview && status['state'] == 'done' && devices.isEmpty) {
+    stdout.writeln(tr('  żaden telefon nie ma teraz otwartego podglądu — zobaczy aktualną wersję po otwarciu strony'));
+  }
+  for (final d in devices) {
+    if (preview) {
+      stdout.writeln(tr('  telefon {0} ({1}): podgląd otwarty, strona odświeżona', [d['name'] ?? d['id'], d['id']]));
+      continue;
+    }
     final online = switch (d['online']) { true => ', online', false => tr(', offline — dostanie po połączeniu'), _ => '' };
     stdout.writeln(tr('  telefon {0} ({1}): {2}{3}', [d['name'] ?? d['id'], d['id'], d['handled'] == true ? tr('potwierdził') : tr('wysłano'), online]));
   }

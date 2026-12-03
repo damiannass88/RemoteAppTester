@@ -1902,6 +1902,7 @@ class PreviewIssue extends $pb.GeneratedMessage {
     $core.String? userAgent,
     $core.int? viewportWidth,
     $core.int? viewportHeight,
+    $core.List<$core.int>? screenshot,
   }) {
     final result = create();
     if (projectId != null) result.projectId = projectId;
@@ -1911,6 +1912,7 @@ class PreviewIssue extends $pb.GeneratedMessage {
     if (userAgent != null) result.userAgent = userAgent;
     if (viewportWidth != null) result.viewportWidth = viewportWidth;
     if (viewportHeight != null) result.viewportHeight = viewportHeight;
+    if (screenshot != null) result.screenshot = screenshot;
     return result;
   }
 
@@ -1935,6 +1937,8 @@ class PreviewIssue extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'userAgent')
     ..aI(6, _omitFieldNames ? '' : 'viewportWidth')
     ..aI(7, _omitFieldNames ? '' : 'viewportHeight')
+    ..a<$core.List<$core.int>>(
+        8, _omitFieldNames ? '' : 'screenshot', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2012,6 +2016,17 @@ class PreviewIssue extends $pb.GeneratedMessage {
   $core.bool hasViewportHeight() => $_has(6);
   @$pb.TagNumber(7)
   void clearViewportHeight() => $_clearField(7);
+
+  /// Zrzut ekranu strony (PNG albo JPEG, najwyżej 6 MB); host zapisuje go obok
+  /// .remoteapptester-feedback.md w folderze .remoteapptester-feedback/ (wykluczonym z gita).
+  @$pb.TagNumber(8)
+  $core.List<$core.int> get screenshot => $_getN(7);
+  @$pb.TagNumber(8)
+  set screenshot($core.List<$core.int> value) => $_setBytes(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasScreenshot() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearScreenshot() => $_clearField(8);
 }
 
 const $core.bool _omitFieldNames =

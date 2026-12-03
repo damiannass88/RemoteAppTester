@@ -11,6 +11,10 @@ const previewTokenParam = 'rt_preview_token';
 /// Ciasteczko sesji podglądu — ustawiane po poprawnym tokenie, niewidoczne dla aplikacji.
 const previewCookieName = '__rt_preview';
 
+/// Nazwa ciasteczka konkretnego podglądu. Ciasteczka nie rozróżniają portów, a podglądy
+/// projektów mają ten sam host (nazwa MagicDNS) — wspólna nazwa nadpisywałaby sesje.
+String previewCookieFor(String token) => '${previewCookieName}_${token.substring(0, min(8, token.length))}';
+
 /// Nagłówki „hop-by-hop” — dotyczą jednego połączenia, nie przechodzą przez proxy.
 const _hopByHop = {
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', //
@@ -26,7 +30,8 @@ String randomPreviewToken() {
 /// Proxy podglądu: jedyna droga do serwera deweloperskiego (który słucha tylko na
 /// 127.0.0.1). Wpuszcza wyłącznie z tokenem z RemoteAppTestera — w adresie przy
 /// pierwszym wejściu, potem w ciasteczku HttpOnly. Przekazuje HTTP i WebSockety
-/// (hot reload Vite, Blazor/SignalR). Bez [targetPort] serwuje pliki z [staticRoot].
+/// (hot reload Vite, Blazor/SignalR). Z [staticRoot] serwuje pliki strony statycznej; bez
+/// [targetPort] (serwer aplikacji jeszcze startuje) odpowiada stroną „uruchamia się”.
 class PreviewProxy {
   PreviewProxy._(this._server, this.token, this.targetPort, this.staticRoot, this.onActivity, this.secureCookie);
 
@@ -53,7 +58,7 @@ class PreviewProxy {
     bool secureCookie = true,
     void Function()? onActivity,
   }) async {
-    assert((targetPort == null) != (staticRoot == null));
+    assert(targetPort == null || staticRoot == null);
     final server = tls == null ? await HttpServer.bind(address, port) : await HttpServer.bindSecure(address, port, tls);
     // Domyślne nagłówki Dart (X-Frame-Options itp.) zmieniałyby zachowanie aplikacji.
     server.defaultResponseHeaders.clear();
@@ -78,7 +83,7 @@ class PreviewProxy {
         final clean = Uri(path: req.uri.path.isEmpty ? '/' : req.uri.path, queryParameters: query.isEmpty ? null : query);
         req.response
           ..statusCode = HttpStatus.found
-          ..headers.add('set-cookie', '$previewCookieName=$token; Path=/; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}')
+          ..headers.add('set-cookie', '${previewCookieFor(token)}=$token; Path=/; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}')
           ..headers.set('location', clean.toString())
           ..headers.set('cache-control', 'no-store');
         await req.response.close();
@@ -86,6 +91,7 @@ class PreviewProxy {
       }
       if (!_hasSessionCookie(req)) return await _deny(req);
       if (staticRoot != null) return await _serveStatic(req, staticRoot!);
+      if (targetPort == null) return await _starting(req);
       if (WebSocketTransformer.isUpgradeRequest(req)) return await _proxyWebSocket(req);
       await _proxyHttp(req);
     } on Object {
@@ -113,7 +119,7 @@ class PreviewProxy {
     for (final header in req.headers['cookie'] ?? const <String>[]) {
       for (final part in header.split(';')) {
         final i = part.indexOf('=');
-        if (i > 0 && part.substring(0, i).trim() == previewCookieName && _same(part.substring(i + 1).trim(), token)) {
+        if (i > 0 && part.substring(0, i).trim().startsWith(previewCookieName) && _same(part.substring(i + 1).trim(), token)) {
           return true;
         }
       }
@@ -126,7 +132,7 @@ class PreviewProxy {
     final parts = [
       for (final header in req.headers['cookie'] ?? const <String>[])
         for (final part in header.split(';'))
-          if (part.trim().isNotEmpty && !part.trim().startsWith('$previewCookieName=')) part.trim(),
+          if (part.trim().isNotEmpty && !part.trim().startsWith(previewCookieName)) part.trim(),
     ];
     return parts.isEmpty ? null : parts.join('; ');
   }
@@ -137,6 +143,19 @@ class PreviewProxy {
       ..headers.contentType = ContentType.html
       ..write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
           '<p style="font-family:sans-serif">Podgląd RemoteAppTester — otwórz go z aplikacji RemoteAppTester na telefonie.</p>');
+    await req.response.close();
+  }
+
+  /// Serwer aplikacji jeszcze nie działa (adres publiczny jest gotowy wcześniej, żeby
+  /// aplikacja dostała go w RAT_PUBLIC_URL).
+  Future<void> _starting(HttpRequest req) async {
+    req.response
+      ..statusCode = HttpStatus.serviceUnavailable
+      ..headers.contentType = ContentType.html
+      ..headers.set('retry-after', '3')
+      ..headers.set('cache-control', 'no-store')
+      ..write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+          '<meta http-equiv="refresh" content="3"><p style="font-family:sans-serif">RemoteAppTester: strona się uruchamia…</p>');
     await req.response.close();
   }
 

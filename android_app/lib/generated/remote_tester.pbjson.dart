@@ -687,6 +687,7 @@ const PreviewIssue$json = {
     {'1': 'user_agent', '3': 5, '4': 1, '5': 9, '10': 'userAgent'},
     {'1': 'viewport_width', '3': 6, '4': 1, '5': 5, '10': 'viewportWidth'},
     {'1': 'viewport_height', '3': 7, '4': 1, '5': 5, '10': 'viewportHeight'},
+    {'1': 'screenshot', '3': 8, '4': 1, '5': 12, '10': 'screenshot'},
   ],
 };
 
@@ -696,4 +697,4 @@ final $typed_data.Uint8List previewIssueDescriptor = $convert.base64Decode(
     'ABKAlSBG5vdGUSGQoIcGFnZV91cmwYAyABKAlSB3BhZ2VVcmwSGAoHY29uc29sZRgEIAMoCVIH'
     'Y29uc29sZRIdCgp1c2VyX2FnZW50GAUgASgJUgl1c2VyQWdlbnQSJQoOdmlld3BvcnRfd2lkdG'
     'gYBiABKAVSDXZpZXdwb3J0V2lkdGgSJwoPdmlld3BvcnRfaGVpZ2h0GAcgASgFUg52aWV3cG9y'
-    'dEhlaWdodA==');
+    'dEhlaWdodBIeCgpzY3JlZW5zaG90GAggASgMUgpzY3JlZW5zaG90');

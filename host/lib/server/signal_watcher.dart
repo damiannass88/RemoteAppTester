@@ -6,11 +6,13 @@ import '../build/operation_log.dart';
 import '../generated/remote_tester.pbenum.dart';
 import '../i18n.dart';
 import '../pairing/device_registry.dart';
+import '../preview/preview_env.dart';
 import '../preview/preview_manager.dart';
 import '../project/agent_guide.dart';
 import '../project/agent_signal.dart';
 import '../project/artifact_finder.dart';
 import '../project/build_profile.dart';
+import '../project/git_exclude.dart';
 import '../store/project_store.dart';
 import 'delivery_hub.dart';
 import 'kill_switch.dart';
@@ -36,6 +38,7 @@ class SignalWatcher {
     this.deliveries,
     this.devices,
     this.previews,
+    this.env,
     Duration interval = const Duration(seconds: 3),
     this.settle = const Duration(seconds: 1),
   }) {
@@ -56,6 +59,9 @@ class SignalWatcher {
 
   /// Podgląd aplikacji web — sygnał `build` w projekcie web odświeża podgląd zamiast budować APK.
   final PreviewManager? previews;
+
+  /// Zmienne środowiska podglądów (`rt env`) — poza repozytorium.
+  final PreviewEnvStore? env;
   final Duration settle;
   var _scans = 0;
   late final Timer _timer;
@@ -73,6 +79,7 @@ class SignalWatcher {
     // bez niego `rt sg` agenta nie znajdzie projektu.
     if (_scans++ % 20 == 0) restoreMissingGuides();
     for (final project in store.projects()) {
+      _maybeEnv(project);
       final AgentSignal? signal;
       try {
         signal = consumeAgentSignal(project.directory, settle: settle);
@@ -133,16 +140,69 @@ class SignalWatcher {
     _status(project, signal, 'preview', 'running', tr('Uruchamiam podgląd strony i sprawdzam kompilację…'));
     unawaited(previews!.refreshForAgent(project).then((outcome) {
       _writeStatus(project.directory, project.name, signal, 'preview', outcome.ok ? 'done' : 'failed', outcome.message, extra: {
+        // Podgląd nie jest „dostawą”: strona zawsze pokazuje bieżący kod. `devices` = telefony
+        // z otwartym podglądem, które dostały „odśwież” (pusta lista to nie błąd).
+        'devices': [
+          for (final id in outcome.devices)
+            {
+              'id': id,
+              'name': devices?.all.where((d) => d.deviceId == id).firstOrNull?.displayName,
+              'online': true,
+              'handled': true,
+              'preview_open': true,
+            },
+        ],
+        if (outcome.publicUrl != null) 'public_url': outcome.publicUrl,
+        if (outcome.ok) 'https': outcome.https,
         if (outcome.logTail.isNotEmpty) 'log_tail': outcome.logTail,
       });
     }));
+  }
+
+  /// Prośba `rt env set/unset` z folderu projektu: wartości trafiają do pliku poza
+  /// repozytorium, w folderze zostają same nazwy. Działający podgląd jest restartowany,
+  /// żeby aplikacja dostała nowe zmienne. Wartości nie trafiają do logów ani statusu.
+  void _maybeEnv(ProjectRecord project) {
+    final store = env;
+    if (store == null) return;
+    final PreviewEnvRequest? request;
+    try {
+      request = consumePreviewEnvRequest(project.directory);
+    } on Object {
+      return;
+    }
+    if (request == null) return;
+    String result;
+    List<String> names;
+    try {
+      if (request.request.isEmpty) throw FormatException(tr('Niepoprawna prośba o zmianę zmiennych.'));
+      names = store.update(project.id, set: request.set, unset: request.unset);
+      result = 'ok';
+      operationLog.record(deviceId: agentRequester, event: 'preview_env_changed', details: {
+        'project_id': project.id,
+        'set': request.set.keys.toList(),
+        'unset': request.unset,
+      });
+      if (previews?.isRunning(project.id) ?? false) {
+        unawaited(previews!.restartWithEnv(project));
+      }
+    } on FormatException catch (e) {
+      names = store.read(project.id).keys.toList()..sort();
+      result = e.message;
+    } on FileSystemException catch (e) {
+      names = store.read(project.id).keys.toList()..sort();
+      result = tr('Nie można zapisać pliku env: {0}', [e.message]);
+    }
+    writePreviewEnvTemplate(project.directory, names: names, lastRequest: request.request.isEmpty ? null : request.request, result: result);
   }
 
   /// Przywraca wytyczne dla agentów w folderach przypisanych projektów, gdy ich brak.
   void restoreMissingGuides() {
     for (final project in store.projects()) {
       try {
-        if (!project.directory.existsSync() || agentGuideFile(project.directory).existsSync()) continue;
+        if (!project.directory.existsSync()) continue;
+        ensureGitExclude(project.directory);
+        if (agentGuideFile(project.directory).existsSync()) continue;
         store.writeAgentGuide(project);
         prepareAgentFiles(project.directory, project.name);
       } on Object {
@@ -263,6 +323,7 @@ class SignalWatcher {
       'state': state,
       'message': message,
       'project': projectName,
+      'devices': const <Object>[],
       ...extra,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });

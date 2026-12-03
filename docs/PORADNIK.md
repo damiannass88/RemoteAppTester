@@ -126,7 +126,8 @@ Więcej: zakładka **Informacje** w aplikacji (także `rt info`) i [SECURITY.md]
 | Telefon nie widzi komputera po zmianie sieci | chwilowe zerwanie | poczekaj kilkanaście sekund, aplikacja łączy się sama |
 | Build się nie udał | błąd w kodzie albo brak narzędzi | otwórz log na telefonie i wklej agentowi ostatnie linie: „Build nie przechodzi, popraw” |
 | Agent: `rt: command not found` albo kod 3 | usługa RemoteAppTester nie działa albo konto agenta nie jest w grupie | `sudo systemctl status remoteapptester`; `sudo bash install.sh --add-user <konto>` |
-| Agent: kod 4 | nikt nie dostał wersji | opcja instalacji „wyłączona” albo żaden telefon nie jest wybrany w opcjach projektu |
+| Agent: kod 4 (instalka APK) | nikt nie dostał wersji | opcja instalacji „wyłączona” albo żaden telefon nie jest wybrany w opcjach projektu |
+| Podgląd strony: passkey / lokalizacja nie działa, adres zaczyna się od `https://100.…` | brak HTTPS Tailscale | w panelu Tailscale (DNS) włącz MagicDNS i HTTPS Certificates, na serwerze `sudo tailscale set --operator=remoteapptester`; `sudo rt dr` pokaże, czego brakuje. Passkey działają w „Otwórz w Chrome” |
 | „Instalacja zablokowana” na telefonie | brak zgody na instalowanie aplikacji | Ustawienia → Aplikacje → RemoteAppTester → „Instaluj nieznane aplikacje” |
 | Zablokowany odcisk po kilku próbach | blokada czujnika w Androidzie | odblokuj PIN-em telefonu |
 

@@ -11,6 +11,7 @@ import '../generated/remote_tester.pbenum.dart';
 import '../project/agent_guide.dart';
 import '../project/agent_signal.dart';
 import '../project/build_profile.dart';
+import '../project/git_exclude.dart';
 import '../project/templates.dart';
 import '../security/secret_store.dart';
 
@@ -484,10 +485,12 @@ class ProjectStore {
 }
 
 /// Pliki dla agentów AI w folderze projektu: aktualne wytyczne w REMOTEAPPTESTER.md,
-/// wzór `.remoteapptester-signal` i wskazówka w CLAUDE.md / AGENTS.md.
+/// wzór `.remoteapptester-signal`, wskazówka w CLAUDE.md / AGENTS.md i wykluczenie
+/// plików RemoteAppTestera z gita (`.git/info/exclude`, bez zmiany `.gitignore`).
 void prepareAgentFiles(Directory dir, String projectName) {
   migrateLegacyAgentFiles(dir);
   refreshGuideInstructions(dir, projectName);
   ensureAgentSignalFile(dir);
   ensureAgentPointers(dir);
+  ensureGitExclude(dir);
 }

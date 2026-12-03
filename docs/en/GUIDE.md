@@ -124,7 +124,8 @@ More: the **Info** tab in the app (also `rt info`) and [SECURITY.md](SECURITY.md
 | Phone does not see the computer after changing networks | a short disconnect | wait a few seconds; the app reconnects by itself |
 | Build failed | a bug in the code or missing tools | open the log on the phone and paste the last lines to the agent: "The build fails, fix it" |
 | Agent: `rt: command not found` or exit code 3 | the RemoteAppTester service is not running, or the agent's account is not in the group | `sudo systemctl status remoteapptester`; `sudo bash install.sh --add-user <account>` |
-| Agent: exit code 4 | nobody received the version | install option "off", or no phone selected in the project options |
+| Agent: exit code 4 (APK installer) | nobody received the version | install option "off", or no phone selected in the project options |
+| Web preview: passkeys / location do not work, the address starts with `https://100.…` | no Tailscale HTTPS | in the Tailscale admin console (DNS) turn on MagicDNS and HTTPS Certificates; on the server run `sudo tailscale set --operator=remoteapptester`; `sudo rt dr` shows what is missing. Passkeys work in "Open in Chrome" |
 | "Installation blocked" on the phone | no permission to install apps | Settings → Apps → RemoteAppTester → "Install unknown apps" |
 | Fingerprint locked after several tries | Android sensor lockout | unlock with your phone PIN |
 

@@ -49,6 +49,27 @@ Bez tego telefon dostaje „Connection timed out”, choć Tailscale pokazuje po
 w konfiguracji). Bez nich aplikacja się łączy, ale sama strona się nie otwiera. Jeśli reguły były
 wklejone przed wersją 0.7, wygeneruj je ponownie albo dopisz `tcp:47100-47109`.
 
+**Podgląd stron po HTTPS (od 0.8).** Podgląd dostaje adres `https://<serwer>.<tailnet>.ts.net:<port>`
+ze zwykłym certyfikatem Tailscale (passkey w Chrome, geolokalizacja, service workery, ciasteczka `Secure`),
+gdy zrobisz raz dwie rzeczy:
+
+1. Panel Tailscale → **DNS** (https://login.tailscale.com/admin/dns): włącz **MagicDNS** i
+   **HTTPS Certificates**. Nazwa serwera i tailnetu trafi wtedy do publicznego rejestru certyfikatów
+   (Certificate Transparency), choć sam adres działa tylko w Twojej sieci Tailscale.
+2. Na serwerze: `sudo tailscale set --operator=remoteapptester` (albo instalator z `--preview-https`).
+   Usługa ustawia wtedy `tailscale serve` tylko dla swoich portów podglądu i nigdy nie używa `funnel`.
+
+`sudo rt dr` sprawdza oba warunki. Bez nich podgląd działa jak dotąd, z certyfikatem serwera
+sprawdzanym na telefonie odciskiem z parowania. Aplikacja dostaje swój adres w `RAT_PUBLIC_URL`
+(też `RAT_PUBLIC_HOST`, `RAT_PUBLIC_PORT`), a sekrety podglądu ustawia się poleceniem `rt env set KLUCZ=wartość`
+(plik w `/var/lib/remoteapptester/preview-env/`, prawa 600, poza repozytorium).
+
+**Aktualizacja** jednym poleceniem (dane, projekty i telefony zostają):
+
+```
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v<wersja>/RemoteAppTester-linux-<wersja>.tar.gz && tar xzf RemoteAppTester-linux-<wersja>.tar.gz && sudo bash RemoteAppTester-linux-<wersja>/install.sh --no-pair --preview-https
+```
+
 **Nowy projekt z telefonu.** W aplikacji na telefonie przycisk „Nowy projekt” tworzy projekt
 Flutter albo pusty folder, albo przypisuje wolny folder — zawsze w katalogu projektów
 komputera (`projects_root`), po samej nazwie; komendy wpisuje komputer. Wyłączysz to w
@@ -89,6 +110,7 @@ i po skończonej pracy wysyła sygnał, bez sudo i bez dostępu do danych progra
 rt sg -m "co zmieniono" --build --wait            # RemoteAppTester buduje zatwierdzonymi komendami
 rt push build/app/outputs/flutter-apk/app-debug.apk -m "co zmieniono" --wait --json   # agent zbudował sam
 rt st --json                                      # wynik ostatniego zlecenia
+rt env set EK_DB_PASSWORD=...                     # sekret podglądu web, poza repozytorium
 ```
 
 Kody wyjścia, format wyniku i zasady: [docs/AGENCI_AI.md](../../../docs/AGENCI_AI.md). Wysyłanie
