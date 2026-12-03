@@ -18,6 +18,16 @@ class MainActivity : FlutterFragmentActivity() {
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         channel.setMethodCallHandler(PackageInstallerPlugin(applicationContext))
         PackageInstallerPlugin.channel = channel
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.damiannass.remoteapptester/webview")
+            .setMethodCallHandler(WebViewToolsPlugin(flutterEngine, this))
+    }
+
+    @Deprecated("Zgoda na lokalizację dla strony w podglądzie (WebViewToolsPlugin).")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == WebViewToolsPlugin.LOCATION_REQUEST) {
+            WebViewToolsPlugin.onLocationResult(grantResults.any { it == PackageManager.PERMISSION_GRANTED })
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

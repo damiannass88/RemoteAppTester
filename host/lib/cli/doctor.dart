@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../config/host_config.dart';
 import '../net/tailscale_interface.dart';
+import '../net/tailscale_policy.dart';
 import '../i18n.dart';
 
 enum CheckStatus { ok, warning, failed }
@@ -76,8 +77,49 @@ class Doctor {
         await _java(),
         _androidSdk(),
         await _listening(),
+        await _previewHttps(),
         if (Platform.isWindows) await _windowsFirewall(),
       ];
+
+  /// Podgląd stron po HTTPS pod nazwą MagicDNS (`tailscale serve`): certyfikaty HTTPS
+  /// włączone w panelu Tailscale i — na Linuxie — użytkownik usługi jako operator.
+  /// Bez tego podgląd działa z certyfikatem hosta (passkey, geolokalizacja i część API
+  /// przeglądarki nie zadziałają).
+  Future<CheckResult> _previewHttps() async {
+    final name = tr('Podgląd stron po HTTPS');
+    final status = await _runQuiet(tailscaleCli(), ['status', '--json'], viaShell: false);
+    if (status == null || status.exitCode != 0) {
+      return CheckResult(name, CheckStatus.warning, tr('Nie sprawdzono (tailscale status nie działa).'));
+    }
+    final Map<String, Object?> doc;
+    try {
+      doc = jsonDecode(status.stdout as String) as Map<String, Object?>;
+    } on Object {
+      return CheckResult(name, CheckStatus.warning, tr('Nie sprawdzono (tailscale status nie działa).'));
+    }
+    final self = doc['Self'] as Map<String, Object?>?;
+    final dns = (self?['DNSName'] as String? ?? '').replaceFirst(RegExp(r'\.$'), '');
+    final certs = (doc['CertDomains'] as List?)?.whereType<String>().toList() ?? const [];
+    if (dns.isEmpty || certs.isEmpty) {
+      return CheckResult(name, CheckStatus.warning,
+          tr('Wyłączone. W panelu Tailscale (login.tailscale.com → DNS) włącz MagicDNS i HTTPS Certificates. Nazwa komputera trafi wtedy do publicznego rejestru certyfikatów (Certificate Transparency).'));
+    }
+    if (!Platform.isWindows) {
+      final user = Platform.environment['USER'] ?? '';
+      final prefs = await _runQuiet(tailscaleCli(), ['debug', 'prefs'], viaShell: false);
+      String? operator;
+      try {
+        operator = (jsonDecode(prefs?.stdout as String? ?? '') as Map<String, Object?>)['OperatorUser'] as String?;
+      } on Object {
+        operator = null;
+      }
+      if (user != 'root' && operator != null && operator != user) {
+        return CheckResult(name, CheckStatus.warning,
+            tr('Certyfikaty włączone ({0}), ale użytkownik {1} nie może ustawić „tailscale serve”. Raz wykonaj: sudo tailscale set --operator={1}', [dns, user.isEmpty ? 'remoteapptester' : user]));
+      }
+    }
+    return CheckResult(name, CheckStatus.ok, tr('https://{0}:<port podglądu> (certyfikat Tailscale).', [dns]));
+  }
 
   Future<CheckResult> _tailscale() async {
     try {

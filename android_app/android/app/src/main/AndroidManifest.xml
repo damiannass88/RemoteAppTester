@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- INTERNET do komunikacji z agentem; REQUEST_INSTALL_PACKAGES do instalacji
          pobranego APK przez PackageInstaller.Session (Faza 3). Brak dostępu do
-         kontaktów/lokalizacji/pamięci masowej/Bluetooth. -->
+         kontaktów/pamięci masowej/Bluetooth; lokalizacja tylko dla strony w podglądzie (niżej). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Powiadomienie „Dotknij, aby zainstalować”, gdy nowa wersja przyjdzie w tle. -->
@@ -25,6 +25,13 @@
          Faza 4) — USE_BIOMETRIC dla API 28+, USE_FINGERPRINT dla starszych. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+
+    <!-- Lokalizacja (0.8): WYŁĄCZNIE dla strony testowanej w podglądzie, gdy wywoła
+         navigator.geolocation. Android pyta o zgodę dopiero wtedy i dopiero po tym, jak
+         użytkownik pozwoli tej stronie w oknie RemoteAppTestera. Sama aplikacja nie czyta
+         lokalizacji ani jej nie wysyła (docs/PRIVACY.md). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:label="RemoteAppTester"

@@ -17,6 +17,7 @@ import '../pairing/device_registry.dart';
 import '../pairing/nonce_store.dart';
 import '../pairing/pairing_uri.dart';
 import '../pairing/rate_limiter.dart';
+import '../preview/preview_env.dart';
 import '../preview/preview_manager.dart';
 import '../security/tls_identity.dart';
 import '../store/project_store.dart';
@@ -169,6 +170,8 @@ class HostRuntime {
     final deliveries = DeliveryHub(finished: engine.onFinished, devices: devices);
     final tls = TlsIdentity.loadOrGenerate(certFile: File('config/tls_cert.pem'), keyFile: File('config/tls_key.pem'));
     HostRuntime? self;
+    // Zmienne podglądów poza repozytorium projektów (`rt env`): katalog danych, prawa 700/600.
+    final previewEnv = PreviewEnvStore(Directory(p.join(Directory.current.path, 'preview-env')));
     final previews = PreviewManager(
       store: store,
       killSwitch: killSwitch,
@@ -179,6 +182,8 @@ class HostRuntime {
         ..useCertificateChainBytes(utf8.encode(tls.certificatePem))
         ..usePrivateKeyBytes(utf8.encode(tls.privateKeyPem)),
       scriptDir: Directory(p.join(Directory.current.path, 'tmp')),
+      env: previewEnv,
+      portsFile: File(p.join('config', 'preview_ports.json')),
     );
     final service = HostAgentService(
       store: store,
@@ -209,6 +214,7 @@ class HostRuntime {
         deliveries: deliveries,
         devices: devices,
         previews: previews,
+        env: previewEnv,
       ),
       previews: previews,
       service: service,

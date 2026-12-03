@@ -9,7 +9,7 @@ repository **Security** tab → **Report a vulnerability**.
 
 Include the version (`rt version` or "About" in the app), the platform, and steps to reproduce.
 **Never include** pairing QR codes or links, `pairing_secret`, `control_token`, TLS keys, Tailscale
-auth keys or other secrets. If they were exposed, revoke the phone (Windows app: Phones → Revoke; Linux: `sudo rt rv <device_id>`) and
+auth keys, preview variables (`rt env`, `preview-env/*.env`) or other secrets. If they were exposed, revoke the phone (Windows app: Phones → Revoke; Linux: `sudo rt rv <device_id>`) and
 re-pair first.
 
 This is a hobby project maintained in spare time: there is no guaranteed response time, but
@@ -24,7 +24,7 @@ zakładka **Security** w repozytorium → **Report a vulnerability**.
 
 Podaj wersję (`rt version` albo „O programie” w aplikacji), system i kroki, które prowadzą do problemu.
 **Nigdy** nie dołączaj kodów QR ani linków parowania, `pairing_secret`, `control_token`, kluczy TLS,
-kluczy Tailscale ani innych sekretów. Jeśli wyciekły, najpierw odwołaj telefon (aplikacja Windows:
+kluczy Tailscale, zmiennych podglądu (`rt env`, `preview-env/*.env`) ani innych sekretów. Jeśli wyciekły, najpierw odwołaj telefon (aplikacja Windows:
 Telefony → Odwołaj; Linux: `sudo rt rv <device_id>`) i sparuj go ponownie.
 
 To projekt hobbystyczny, rozwijany w wolnym czasie: nie ma gwarantowanego czasu odpowiedzi, ale

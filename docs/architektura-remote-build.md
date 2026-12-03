@@ -289,7 +289,8 @@ apkę** przy pomocy natywnego mechanizmu Androida:
 ### Uprawnienia Android (i tylko te)
 - `INTERNET` — komunikacja z agentem (przez Tailscale, więc technicznie to zwykły ruch IP).
 - `REQUEST_INSTALL_PACKAGES` — instalacja pobranego APK.
-- Brak dostępu do kontaktów, lokalizacji, pamięci masowej (plik trzymany w prywatnym
+- Brak dostępu do kontaktów i pamięci masowej; lokalizacja (od 0.8) tylko dla testowanej strony
+  w podglądzie, po zgodzie użytkownika (plik APK trzymany w prywatnym
   `cacheDir` aplikacji, nie wymaga `WRITE_EXTERNAL_STORAGE`), brak brokerów Bluetooth itd.
 
 ### Stos technologiczny

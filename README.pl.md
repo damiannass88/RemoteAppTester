@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/icon-512.png" width="96" alt="Ikona RemoteAppTester: telefon z zieloną strzałką instalacji i falami sygnału">
+
 <img src="docs/assets/readme/hero-pl.svg" width="100%" alt="RemoteAppTester: piszesz agentowi AI, co ma zbudować, a nowa wersja sama trafia na Twój telefon">
 
 🌐 [English](README.md) · **Polski**
@@ -26,8 +28,30 @@ Twoją prywatną sieć. Testujesz, mówisz agentowi, co poprawić, i tak w kół
 z telefonu, gdziekolwiek jesteś.
 
 > [!NOTE]
-> **Wersja beta (0.7.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
+> **Wersja beta (0.8.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
 > telefonu testowego i projektów testowych. Zobacz [zastrzeżenia](#-zastrzeżenia).
+
+## 🆕 Nowości w 0.8
+
+- **Podgląd stron po HTTPS** pod nazwą MagicDNS (`https://komputer.tailnet.ts.net:port`): działają
+  passkey (w Chrome), geolokalizacja, service workery i ciasteczka `Secure`. Aplikacja dostaje swój
+  adres w `RAT_PUBLIC_URL`. Raz włącz **MagicDNS** i **HTTPS Certificates** w panelu Tailscale, a na
+  Linuksie dodatkowo `sudo tailscale set --operator=remoteapptester`.
+- **Sekrety podglądu poza repozytorium:** `rt env set KLUCZ=wartość`. Nie trafiają do gita,
+  logów ani statusu.
+- **Podgląd jak w przeglądarce:** przeciągnij w dół, żeby odświeżyć; pasek wstecz / dalej / odśwież,
+  adres z kłódką, „Otwórz w Chrome”, zrzut ekranu w zgłoszeniu dla agenta.
+- **Poprawki dla agentów:** koniec z fałszywym „Compilation failed (0 errors)” w ASP.NET; kod 4 tylko
+  dla instalek APK; pole `devices` w `rt st --json`; pliki RemoteAppTestera same wykluczają się z gita.
+- **Nowe ikony.**
+
+Aktualizacja serwera Linux (dane, projekty i telefony zostają):
+
+```sh
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.0/RemoteAppTester-linux-0.8.0.tar.gz && tar xzf RemoteAppTester-linux-0.8.0.tar.gz && sudo bash RemoteAppTester-linux-0.8.0/install.sh --no-pair --preview-https
+```
+
+Wszystkie zmiany: [CHANGELOG.pl.md](CHANGELOG.pl.md).
 
 ## 🔄 Jak to działa
 
@@ -135,6 +159,8 @@ Pełny opis dla początkujących jest w **[poradniku](docs/PORADNIK.md)**.
 - Telefon **nie może wysłać poleceń ani ścieżek plików**. Komendy budowania są w zaszyfrowanej bazie
   i zmieniają się tylko po **Twoim** zatwierdzeniu.
 - Agenci AI porozumiewają się **wyłącznie przez pliki** w folderze projektu.
+- Podgląd stron działa **tylko w Twojej sieci Tailscale** (HTTPS `tailscale serve`, nigdy `funnel`) i wymaga
+  jednorazowego tokenu z aplikacji. Sekrety podglądu (`rt env`) są poza repozytorium i logami.
 - Aplikacja na telefonie **blokuje się odciskiem palca**. Wyłączenie blokady wymaga odcisku.
 - **Twoja część:** uruchamiaj agentów AI na osobnym koncie albo maszynie i testuj na telefonie bez
   prywatnych danych.
@@ -154,6 +180,7 @@ Szczegóły: [docs/SECURITY.md](docs/SECURITY.md). Główne ryzyka są uczciwie 
 | 🧠 Dla agentów AI (`rt sg`, `rt push`, kody wyjścia) | [AGENCI_AI](docs/AGENCI_AI.md) | [AI_AGENTS](docs/en/AI_AGENTS.md) |
 | 🔒 Bezpieczeństwo i model zagrożeń | [SECURITY](docs/SECURITY.md) | [SECURITY](docs/en/SECURITY.md) |
 | ⚖️ Informacje prawne / polityka prywatności | [LEGAL](docs/LEGAL.md#po-polsku) · [PRIVACY](docs/PRIVACY.md#po-polsku) | [LEGAL](docs/LEGAL.md#in-english) · [PRIVACY](docs/PRIVACY.md#in-english) |
+| 🆕 Zmiany w wersjach | [CHANGELOG](CHANGELOG.pl.md) | [CHANGELOG](CHANGELOG.md) |
 | 🛠️ Współpraca / publikacja | [CONTRIBUTING](CONTRIBUTING.pl.md) · [PUBLISHING](docs/PUBLISHING.md) | [CONTRIBUTING](CONTRIBUTING.md) · [PUBLISHING](docs/en/PUBLISHING.md) |
 
 ## ❓ Pytania i odpowiedzi

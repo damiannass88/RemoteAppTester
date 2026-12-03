@@ -305,6 +305,39 @@ dostępnej tylko dla RemoteAppTestera, a w folderze plik z wytycznymi dla agent�
       aktualizacji z wersji z GitHuba; `-DebugKey` tylko do testów); APK z `.sha256` obok paczek;
       ostrzeżenia narzędzi na stderr nie przerywają budowania w Windows PowerShell 5.1.
 
+## 0.8.0 — podgląd web po HTTPS, sekrety poza repozytorium, pasek jak w przeglądarce
+
+Opis dla użytkowników: [CHANGELOG.pl.md](../CHANGELOG.pl.md); ocena bezpieczeństwa:
+[SECURITY.md](SECURITY.md#podgląd-stron-08-https-sekrety-zrzuty).
+
+- [x] Podgląd: linie logu oznaczone numerem uruchomienia serwera — linie starego `dotnet watch` po
+      restarcie nie zmieniają stanu (fałszywe „Compilation failed (0 errors)”); „Waiting for a file to
+      change” bez błędów `error XX1234` = aplikacja się zakończyła → restart (`maxAutoRestarts`, 2), potem
+      błąd z `log_tail` (wyjątek przy starcie); `_shutdown` ustawia komunikat przed „zakończony”.
+- [x] Kod wyjścia 4 tylko dla `build`/`push`; status zawsze z `devices` (podgląd: telefony z otwartym
+      podglądem), `public_url`, `https`; `rt st`/`--wait` drukują podgląd po swojemu.
+- [x] Adres publiczny przed startem serwera (proxy odpowiada 503 „uruchamia się”), `RAT_PUBLIC_URL`,
+      `RAT_PUBLIC_ORIGIN`, `RAT_PUBLIC_HOST`, `RAT_PUBLIC_PORT`, `RAT_PUBLIC_HTTPS_TRUSTED`,
+      `ASPNETCORE_FORWARDEDHEADERS_ENABLED`; stały port projektu (`config/preview_ports.json`);
+      `tailscale serve --yes`, wskazówka w logu (HTTPS Certificates / operator); `rt dr` sprawdza
+      `CertDomains` i `OperatorUser`; `install.sh --preview-https`.
+- [x] Ciasteczko sesji podglądu z nazwą zależną od tokenu (podglądy pod jednym hostem się nie wylogowują).
+- [x] `rt env` (agent, bez sudo): prośba przez `.remoteapptester-env` (640, usuwana po odczycie, potem
+      same nazwy), wartości w `preview-env/<id>.env` (700/600), wstrzykiwane przy każdym starcie
+      serwera, redakcja wartości w logu i zgłoszeniach, zablokowane nazwy (`PATH`, `LD_*`, `RAT_*`…);
+      działający podgląd restartuje się po zmianie.
+- [x] `.git/info/exclude`: `.remoteapptester-*` i `REMOTEAPPTESTER.md` (także worktree), przy
+      przypisaniu, starcie i co minutę.
+- [x] `PreviewIssue.screenshot` (proto): zrzut WebView (Kotlin `WebViewToolsPlugin`, PNG/JPEG),
+      `.remoteapptester-feedback/<data>.png` z odnośnikiem, tylko PNG/JPEG ≤ 6 MB, 30 ostatnich.
+- [x] Telefon: przeciągnięcie w dół = odśwież (gest ze strony przez kanał `RtPreview`, tylko
+      `pull/release`), dolny pasek wstecz/dalej/odśwież/widok/log, adres z kłódką i informacją
+      o połączeniu, „Otwórz w Chrome” (Custom Tab, bieżąca strona z tokenem), paski „restart serwera”
+      i „błąd kompilacji” nad stroną, lokalizacja i aparat dla strony po zgodzie (uprawnienie
+      lokalizacji Androida pytane dopiero wtedy).
+- [x] Nowe ikony (`tool/icons/make_icons.py`): Android (zwykła, adaptacyjna, monochromatyczna),
+      Windows (okno, zasobnik), `docs/assets/icon.svg`.
+
 ## Faza 6 — Kolejne technologie
 
 - [ ] React Native (bundle w APK debug, bez Metro), Capacitor (`npx cap sync` + Gradle).

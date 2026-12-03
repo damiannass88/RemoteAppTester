@@ -292,4 +292,7 @@ message PreviewIssue {
   string user_agent = 5;
   int32 viewport_width = 6;
   int32 viewport_height = 7;
+  // Zrzut ekranu strony (PNG albo JPEG, najwyżej 6 MB); host zapisuje go obok
+  // .remoteapptester-feedback.md w folderze .remoteapptester-feedback/ (wykluczonym z gita).
+  bytes screenshot = 8;
 }

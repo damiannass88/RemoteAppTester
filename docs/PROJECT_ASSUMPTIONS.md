@@ -190,9 +190,11 @@ zostaje decyzją użytkownika:
 | Duże APK debug (wszystkie ABI) | Szablony komend z `--target-platform android-arm64` — kilkukrotnie mniejszy transfer. |
 
 Uprawnienia aplikacji: `INTERNET`, `REQUEST_INSTALL_PACKAGES`,
-`UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `CAMERA` (tylko skan QR parowania; jest alternatywa
-„Wklej ze schowka”), `USE_BIOMETRIC`; dla odbioru w tle (później) `FOREGROUND_SERVICE` i
-`POST_NOTIFICATIONS`.
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `CAMERA` (skan QR parowania; jest alternatywa
+„Wklej ze schowka”; od 0.8 także aparat dla strony w podglądzie po zgodzie), `USE_BIOMETRIC`,
+`ACCESS_COARSE_LOCATION`/`ACCESS_FINE_LOCATION` (od 0.8, tylko dla strony w podglądzie, gdy wywoła
+`navigator.geolocation` i użytkownik się zgodzi; pytane dopiero wtedy); dla odbioru w tle (później)
+`FOREGROUND_SERVICE` i `POST_NOTIFICATIONS`.
 
 **Biometria/PIN** — przed buildem zleconym z telefonu i przed każdą instalacją, którą
 zatwierdza użytkownik (`install: ask`, zmiana nazwy pakietu). Dostawy z `install: auto`

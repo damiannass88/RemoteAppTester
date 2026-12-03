@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/icon-512.png" width="96" alt="RemoteAppTester icon: a phone with a green install arrow and signal waves">
+
 <img src="docs/assets/readme/hero-en.svg" width="100%" alt="RemoteAppTester: tell your AI agent what to build, get the new version on your phone automatically">
 
 🌐 **English** · [Polski](README.pl.md)
@@ -26,8 +28,30 @@ your phone**, through your own private network. You test it, tell the agent what
 repeat. You can do all of it from your phone, wherever you are.
 
 > [!NOTE]
-> **Beta (0.7.x).** It works every day for its author, but expect rough edges. Use a test phone and
+> **Beta (0.8.x).** It works every day for its author, but expect rough edges. Use a test phone and
 > test projects. See the [disclaimer](#-disclaimer).
+
+## 🆕 What's new in 0.8
+
+- **Web preview over HTTPS** under the MagicDNS name (`https://computer.tailnet.ts.net:port`):
+  passkeys (in Chrome), geolocation, service workers and `Secure` cookies work. The app gets its
+  address in `RAT_PUBLIC_URL`. Turn on **MagicDNS** and **HTTPS Certificates** in the Tailscale admin
+  console once; on Linux also run `sudo tailscale set --operator=remoteapptester`.
+- **Preview secrets outside the repository:** `rt env set KEY=value`. They stay out of git, logs
+  and the status.
+- **A preview that works like a browser:** pull down to reload; back / forward / reload bar, the
+  address with a padlock, "Open in Chrome", a screenshot in reports for the agent.
+- **Fixes for agents:** no more false "Compilation failed (0 errors)" in ASP.NET; exit code 4 only
+  for APK installers; a `devices` field in `rt st --json`; RemoteAppTester files keep themselves out of git.
+- **New icons.**
+
+Updating a Linux server (data, projects and phones are kept):
+
+```sh
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.0/RemoteAppTester-linux-0.8.0.tar.gz && tar xzf RemoteAppTester-linux-0.8.0.tar.gz && sudo bash RemoteAppTester-linux-0.8.0/install.sh --no-pair --preview-https
+```
+
+All changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔄 How it works
 
@@ -135,6 +159,8 @@ The full walkthrough for beginners is in the **[guide](docs/en/GUIDE.md)**.
 - The phone **cannot send commands or file paths**. Build commands live in an encrypted database and
   change only when **you** approve them.
 - AI agents communicate **only through files** in the project folder.
+- The web preview works **only inside your Tailscale network** (HTTPS `tailscale serve`, never `funnel`)
+  and needs a one-time token from the app. Preview secrets (`rt env`) stay out of the repository and logs.
 - The phone app **locks with your fingerprint**. Turning the lock off requires your fingerprint.
 - **Your part:** run AI agents in a separate account or machine, and test on a phone without private data.
 
@@ -153,6 +179,7 @@ app's **Info** tab (also `rt info`).
 | 🧠 For AI agents (`rt sg`, `rt push`, exit codes) | [AI_AGENTS](docs/en/AI_AGENTS.md) | [AGENCI_AI](docs/AGENCI_AI.md) |
 | 🔒 Security and threat model | [SECURITY](docs/en/SECURITY.md) | [SECURITY](docs/SECURITY.md) |
 | ⚖️ Legal notice / privacy policy | [LEGAL](docs/LEGAL.md#in-english) · [PRIVACY](docs/PRIVACY.md#in-english) | [LEGAL](docs/LEGAL.md#po-polsku) · [PRIVACY](docs/PRIVACY.md#po-polsku) |
+| 🆕 Changelog | [CHANGELOG](CHANGELOG.md) | [CHANGELOG](CHANGELOG.pl.md) |
 | 🛠️ Contributing / publishing | [CONTRIBUTING](CONTRIBUTING.md) · [PUBLISHING](docs/en/PUBLISHING.md) | [CONTRIBUTING](CONTRIBUTING.pl.md) · [PUBLISHING](docs/PUBLISHING.md) |
 
 ## ❓ FAQ

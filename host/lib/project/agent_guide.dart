@@ -125,21 +125,26 @@ i wysyła ją na telefon testowy, gdzie jest instalowana i (opcjonalnie) urucham
    „Agent może wysłać własną instalkę” jest włączona (domyślnie tak). `--installed` czeka też,
    aż telefon potwierdzi instalację.
 5. **Wynik** zapisuje RemoteAppTester w `$agentStatusFileName` (JSON: `request`, `action`,
-   `state` = queued | running | done | rejected | failed | cancelled, `message`, `devices`,
-   `log_tail` przy błędzie). Odczyt: `rt st` (albo `rt st --json`). Kody wyjścia `--wait`:
-   0 wysłane, 1 odrzucone lub błąd (przeczytaj `message` i `log_tail`, popraw i spróbuj
-   ponownie), 2 przekroczony czas, 3 RemoteAppTester nie działa, 4 gotowe, ale żaden telefon
-   nie dostał wersji (powiedz o tym użytkownikowi), 64 złe użycie.
+   `state` = queued | running | done | rejected | failed | cancelled, `message`, `devices`
+   (telefony, które dostały wersję: `id`, `name`, `online`, `handled`), `log_tail` przy błędzie).
+   Odczyt: `rt st` (albo `rt st --json`). Kody wyjścia `--wait`:
+   - 0 — wysłane na telefon (z `--installed`: także potwierdzone),
+   - 1 — odrzucone lub błąd (przeczytaj `message` i `log_tail`, popraw i spróbuj ponownie),
+   - 2 — przekroczony czas,
+   - 3 — RemoteAppTester nie odebrał sygnału (nie działa?),
+   - 4 — instalka gotowa, ale żaden telefon jej nie dostał (`devices` jest puste: telefon nie jest
+     wybrany dla projektu albo instalacja jest wyłączona) — powiedz o tym użytkownikowi,
+   - 64 — złe użycie.
 6. Zmiany w bloku komend poniżej **nie działają od razu** — użytkownik zatwierdza je
    w aplikacji RemoteAppTester (bezpieczeństwo: nic z tego pliku nie uruchamia się bez jego zgody).
    Nie próbuj zatwierdzać ich sam (np. `rt pr import`) — to decyzja człowieka; poinformuj
    użytkownika, że w RemoteAppTester czeka propozycja komend.
-7. Dopisz `$agentSignalFileName`, `$agentStatusFileName`, `$agentPushFileName` i
-   `$previewFeedbackFileName` do `.gitignore` projektu (pliki są tymczasowe).
+7. Pliki tymczasowe RemoteAppTestera (`.remoteapptester-*`, `$agentGuideFileName`) są wykluczone
+   z gita automatycznie (`.git/info/exclude`) — nie musisz zmieniać `.gitignore` projektu.
 8. Aplikacja web? Użytkownik ogląda ją na telefonie (podgląd RemoteAppTester) i zgłasza
    problemy — trafiają do `$previewFeedbackFileName` (najnowsze na górze: opis, adres strony,
-   konsola JS). Przeczytaj go na początku pracy; po poprawce usuń obsłużone wpisy. Po `rt sg`
-   otwarty podgląd sam się odświeża.
+   konsola JS, zrzut ekranu w `$previewFeedbackDirName/`). Przeczytaj go na początku pracy; po
+   poprawce usuń obsłużone wpisy. Po `rt sg` otwarty podgląd sam się odświeża.
 
 ## Komendy budowania
 
@@ -168,20 +173,37 @@ z niej instalki Android (APK), tylko uruchamia ją na tym komputerze i pokazuje 
    rt sg -m "co zmieniono" --build --wait --json
    ```
    RemoteAppTester uruchomi podgląd strony (albo zrestartuje działający), skompiluje ją i poczeka,
-   aż odpowie. Kod wyjścia 0 = strona działa, a otwarty podgląd na telefonie sam się odświeży.
-   Kod 1 = błąd: przeczytaj `message` i `log_tail` (tam są błędy kompilacji, np. `error CS…`/`RZ…`),
-   popraw kod i wyślij sygnał ponownie. Nie kończ pracy, dopóki nie dostaniesz kodu 0.
-   Możesz też najpierw sprawdzić kompilację sam (np. `dotnet build`), jeśli masz do tego narzędzia.
-3. Bez `--wait` sygnał wraca od razu; wynik później: `rt st --json` (`action: preview`,
-   `state` = running | done | failed | rejected). Kody `--wait`: 0 strona działa, 1 błąd albo odmowa,
-   2 przekroczony czas, 3 RemoteAppTester nie odebrał sygnału (nie działa?), 64 złe użycie.
-4. Sam plik sygnału też działa: w `$agentSignalFileName` ustaw `build: true` i `message: "…"`, zapisz plik.
+   aż odpowie. Gdy aplikacja zakończy działanie bez błędów kompilacji (np. `dotnet watch` po
+   restarcie), RemoteAppTester sam uruchomi ją ponownie — nie ponawiaj sygnału na zapas.
+   Kod 1 = prawdziwy błąd: przeczytaj `message` i `log_tail` (błędy kompilacji `error CS…`/`RZ…`
+   albo wyjątek przy starcie), popraw kod i wyślij sygnał ponownie. Nie kończ pracy, dopóki nie
+   dostaniesz kodu 0. Możesz też najpierw sprawdzić kompilację sam (np. `dotnet build`).
+3. **Kody wyjścia `--wait`:** 0 strona działa (otwarty podgląd na telefonie sam się odświeżył),
+   1 błąd kompilacji, startu albo odmowa, 2 przekroczony czas, 3 RemoteAppTester nie odebrał
+   sygnału (nie działa?), 64 złe użycie. **Kodu 4 nie ma w podglądzie web:** strona zawsze pokazuje
+   bieżący kod, więc to, że nikt jej teraz nie ogląda, nie jest błędem.
+   Bez `--wait` sygnał wraca od razu; wynik później: `rt st --json` (`action: preview`,
+   `state` = running | done | failed | rejected, `devices` = telefony z otwartym podglądem, które
+   dostały „odśwież” — pusta lista: nikt teraz nie ogląda, `public_url` = adres strony bez tokenu,
+   `https` = zaufany certyfikat Tailscale).
+4. **Adres publiczny dla aplikacji.** Przy starcie podglądu aplikacja dostaje zmienne:
+   `RAT_PUBLIC_URL` / `RAT_PUBLIC_ORIGIN` (np. `https://komputer.tailnet.ts.net:47100`),
+   `RAT_PUBLIC_HOST`, `RAT_PUBLIC_PORT` i `RAT_PUBLIC_HTTPS_TRUSTED` (`true` = certyfikat Tailscale).
+   Użyj ich do originu i domeny passkey/WebAuthn (RP ID = `RAT_PUBLIC_HOST`), adresów zwrotnych
+   i ciasteczek `Secure` — zamiast wpisywać adres na sztywno. Port projektu jest stały.
+5. **Sekrety podglądu (hasła do bazy, klucze API) nie idą do repozytorium** ani do
+   `launchSettings.json`: `rt env set KLUCZ=wartość` (albo `rt env set KLUCZ` — wartość ze
+   standardowego wejścia), `rt env unset KLUCZ`, lista nazw: `rt env`. Wartości są w pliku poza
+   repozytorium i trafiają do aplikacji przy starcie podglądu (działający podgląd uruchamia się
+   ponownie); nie pojawiają się w logu, statusie ani w folderze projektu. Nie wypisuj ich w logach
+   aplikacji.
+6. Sam plik sygnału też działa: w `$agentSignalFileName` ustaw `build: true` i `message: "…"`, zapisz plik.
    Notatka (do $maxAgentNoteLength znaków, bez sekretów) pokazuje się na telefonie.
-5. Użytkownik ogląda stronę na telefonie i zgłasza problemy — trafiają do `$previewFeedbackFileName`
-   (najnowsze na górze: opis, adres strony, konsola JS, log serwera). Przeczytaj go na początku pracy;
-   po poprawce usuń obsłużone wpisy.
-6. Dopisz `$agentSignalFileName`, `$agentStatusFileName`, `$agentPushFileName` i
-   `$previewFeedbackFileName` do `.gitignore` projektu (pliki są tymczasowe).
+   Użytkownik ogląda stronę na telefonie i zgłasza problemy — trafiają do `$previewFeedbackFileName`
+   (najnowsze na górze: opis, adres strony, konsola JS, log serwera, zrzut ekranu w
+   `$previewFeedbackDirName/`). Przeczytaj go na początku pracy; po poprawce usuń obsłużone wpisy.
+   Pliki `.remoteapptester-*` i `$agentGuideFileName` są wykluczone z gita automatycznie
+   (`.git/info/exclude`) — `.gitignore` projektu zostaje bez zmian.
 7. Komenda uruchomienia strony pochodzi z RemoteAppTestera (rozpoznana technologia albo wpisana na
    komputerze), nie z tego pliku. Blok komend poniżej dotyczy tylko instalki APK — przy aplikacji web
    nie jest używany. Jeśli projekt ma też dostać aplikację Android (np. opakowanie WebView/TWA),
@@ -234,6 +256,7 @@ na telefonie testowym (podgląd strony, bez instalki APK).
 RemoteAppTester skompiluje i uruchomi stronę: kod 0 = działa, a podgląd na telefonie sam się odświeży;
 kod 1 = błąd — w wyniku są `message` i `log_tail` (błędy kompilacji), popraw je i wyślij sygnał ponownie.
 Folder jest już przypisany: nie potrzebujesz `sudo` ani `rt a`. Wynik ostatniego zlecenia: `rt st --json`.
+Sekrety podglądu: `rt env set KLUCZ=wartość` (poza repozytorium); adres strony: zmienna `RAT_PUBLIC_URL`.
 Zgłoszenia z telefonu: `.remoteapptester-feedback.md`. Szczegóły: `REMOTEAPPTESTER.md`.
 $_pointerEnd
 '''

@@ -42,6 +42,27 @@
 | Podstawiona baza delty | telefon podaje tylko sumę SHA-256 swojej wersji; host szuka jej wyłącznie wśród instalek tego samego projektu; telefon sprawdza sumę przesłanego pliku i sumę złożonej instalki z sumą builda — inna instalka niż zbudowana nie przejdzie | działa |
 | Wyciek prywatnych danych na telefon | na telefon: nazwa folderu, typ, postęp, log po redakcji, artefakt — bez ścieżek dysku i nazw użytkownika | działa |
 
+## Podgląd stron (0.8): HTTPS, sekrety, zrzuty
+
+Ocena zmian z 0.8.0. Zasada się nie zmienia: podgląd jest dostępny tylko w Twojej sieci Tailscale,
+a każde wejście wymaga jednorazowego tokenu z uwierzytelnionego RPC (potem ciasteczko HttpOnly).
+
+| Zmiana | Ryzyko | Zabezpieczenie / decyzja | Stan |
+|---|---|---|---|
+| HTTPS przez `tailscale serve` (nazwa MagicDNS, certyfikat Let's Encrypt od Tailscale) | strona dostępna dla innych urządzeń w tailnecie | `serve`, nigdy `funnel`: adres nie wychodzi poza tailnet; dalej token podglądu + ciasteczko; serwer aplikacji słucha tylko na `127.0.0.1`; reguły z `rt acl` wpuszczają na porty podglądu tylko telefony | działa |
+| Włączenie HTTPS Certificates w Tailscale | nazwa komputera i tailnetu (np. `agents-vps.tail2ff74a.ts.net`) trafia do publicznego rejestru Certificate Transparency | to nazwa, a nie dostęp, bo adres działa tylko w tailnecie. Nie nadawaj komputerowi nazwy z poufną informacją. Decyzja użytkownika (panel Tailscale) | ryzyko świadome |
+| `tailscale set --operator=remoteapptester` | użytkownik usługi może zmieniać ustawienia Tailscale tego komputera (`serve`, a jeśli polityka tailnetu ma atrybut `funnel`, także `funnel`). Przejęcie konta usługi pozwoliłoby wystawić port do internetu | RemoteAppTester ustawia tylko `serve` na własnych portach podglądu i zdejmuje je po zatrzymaniu. Reguły z `rt acl` nie zawierają atrybutu `funnel`; jeśli Twoja polityka go ma (domyślna polityka nowych tailnetów), usuń go, gdy nie używasz Funnel. Ustawia to człowiek, raz (`sudo` albo `install.sh --preview-https`) | ryzyko świadome |
+| Fallback bez HTTPS Tailscale | brak secure context dla części API | certyfikat komputera sprawdzany odciskiem z parowania (jak dotąd); „Otwórz w Chrome” jest wtedy ukryte (Chrome nie zna tego certyfikatu) | działa |
+| `RAT_PUBLIC_URL` / `RAT_PUBLIC_HOST` dla aplikacji | brak (adres bez tokenu) | token nigdy nie trafia do zmiennych ani do statusu (`public_url` jest bez tokenu) | działa |
+| Stały port projektu | ciasteczka i passkey dzielone między projektami na tym samym hoście (ten sam RP ID / host, inne porty) | ciasteczka nie rozróżniają portów, więc projekty na jednym hoście widzą nawzajem ciasteczka bez prefiksu `__Host-`. Ciasteczko podglądu jest HttpOnly, ma osobną nazwę dla każdego podglądu i nie trafia do aplikacji. Testowe konta w różnych projektach to świadomy kompromis | ryzyko świadome |
+| Zmienne podglądu (`rt env`) | sekret w repozytorium, logu albo statusie | wartości w `<dane>/preview-env/<id>.env` (katalog 700, plik 600, właściciel: użytkownik usługi); prośba agenta przechodzi przez plik `.remoteapptester-env` (prawa 640, grupa usługi), który RemoteAppTester usuwa w ciągu ~3 s i zastępuje samymi nazwami; wartości ≥ 4 znaków zamieniane na `***` w logu podglądu i zgłoszeniach; dziennik operacji zapisuje tylko nazwy; zablokowane nazwy zmieniające uruchamianie procesów (`PATH`, `LD_*`, `DYLD_*`, `BASH_ENV`, `PORT`, `RAT_*`…) | działa |
+| Agent a sekrety | agent (i każdy kod projektu) może odczytać zmienne, bo aplikacja dostaje je przy starcie, a agent zmienia jej kod | `rt env` chroni przed commitem i wyciekiem w logach, nie przed agentem. Wpisuj tylko dane testowe (osobna baza, klucze testowe) | ryzyko świadome |
+| `.git/info/exclude` | brak (zmiana lokalna, bez commitów) | tylko dopisanie wzorców; dowiązania pomijane; `.gitignore` projektu nietknięty | działa |
+| Zrzut ekranu w zgłoszeniu | zrzut może pokazać dane z testowanej strony; podstawiony plik | robi go tylko robak, a dołączenie można wyłączyć w oknie zgłoszenia; host przyjmuje tylko PNG/JPEG (sprawdza nagłówek) ≤ 6 MB, zapisuje pod własną nazwą (data) w `.remoteapptester-feedback/`, odrzuca dowiązania, trzyma 30 ostatnich; plik poza gitem | działa |
+| Wiadomości strony do aplikacji (gest odświeżania) | strona testowana wywołuje kanał `RtPreview` | kanał rozumie tylko `pull:<liczba>` i `release:<liczba>`; najgorszy skutek: przeładowanie tej samej strony | działa |
+| Lokalizacja i aparat dla strony | strona testowana pyta o dane telefonu | najpierw okno RemoteAppTestera z adresem strony, potem uprawnienie Androida (pytane dopiero wtedy); zgoda tylko na tę stronę, nie jest zapamiętywana; mikrofon zawsze odmawiany | działa |
+| „Otwórz w Chrome” | adres z tokenem w historii Chrome | token działa tylko w tailnecie i tylko dopóki działa ten podgląd (nowy start = nowy token) | ryzyko świadome |
+
 ## Checklist
 
 ### Sieć i transport
