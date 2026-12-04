@@ -4,6 +4,25 @@
 
 Older versions: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (in Polish).
 
+## 0.8.1 — new icon
+
+**Updating** (data, assigned projects and paired phones are kept):
+
+- Linux / VPS, one command:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.1/RemoteAppTester-linux-0.8.1.tar.gz && tar xzf RemoteAppTester-linux-0.8.1.tar.gz && sudo bash RemoteAppTester-linux-0.8.1/install.sh --no-pair
+  ```
+- Windows: extract the new package and run `install.cmd`.
+- Phone: install the new `.apk` over the old one (same signing key, no uninstall needed).
+
+### Changed
+
+- **New icon:** a navy RT monogram on a gold background. On the phone (legacy, adaptive and
+  monochrome for Android 13+ themed icons), on Windows (window, `.exe`, tray) and in the README.
+- `tool/icons/make_icons.py` builds every size from a single image,
+  `tool/icons/source/icon-full.png`: it extracts the letters and a letter-free background for the
+  adaptive icon by itself. `docs/assets/icon.svg` removed.
+
 ## 0.8.0 — web preview over HTTPS, secrets outside the repository, a browser-like toolbar
 
 **Updating** (data, assigned projects and paired phones are kept):

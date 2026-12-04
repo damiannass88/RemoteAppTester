@@ -4,6 +4,26 @@
 
 Wcześniejsze wersje: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
+## 0.8.1 — nowa ikona
+
+**Aktualizacja** (dane, przypisane projekty i sparowane telefony zostają):
+
+- Linux / VPS, jedno polecenie:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.1/RemoteAppTester-linux-0.8.1.tar.gz && tar xzf RemoteAppTester-linux-0.8.1.tar.gz && sudo bash RemoteAppTester-linux-0.8.1/install.sh --no-pair
+  ```
+- Windows: rozpakuj nową paczkę i uruchom `install.cmd`.
+- Telefon: zainstaluj nowy plik `.apk` na poprzedni (ten sam klucz podpisu, bez odinstalowywania).
+
+### Zmiany
+
+- **Nowa ikona:** granatowy monogram RT na złotym tle. Na telefonie (zwykła, adaptacyjna
+  i monochromatyczna dla ikon tematycznych Androida 13+), w Windows (okno, plik `.exe`, zasobnik)
+  i w README.
+- `tool/icons/make_icons.py` robi wszystkie rozmiary z jednego obrazu
+  `tool/icons/source/icon-full.png`: sam wyciąga litery i tło bez liter dla ikony adaptacyjnej.
+  `docs/assets/icon.svg` usunięty.
+
 ## 0.8.0 — podgląd web po HTTPS, sekrety poza repozytorium, pasek jak w przeglądarce
 
 **Aktualizacja** (dane, przypisane projekty i sparowane telefony zostają):

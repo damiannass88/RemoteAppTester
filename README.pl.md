@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon-512.png" width="96" alt="Ikona RemoteAppTester: telefon z zieloną strzałką instalacji i falami sygnału">
+<img src="docs/assets/icon-512.png" width="96" alt="Ikona RemoteAppTester: granatowy monogram RT na złotym tle">
 
 <img src="docs/assets/readme/hero-pl.svg" width="100%" alt="RemoteAppTester: piszesz agentowi AI, co ma zbudować, a nowa wersja sama trafia na Twój telefon">
 
@@ -43,12 +43,12 @@ z telefonu, gdziekolwiek jesteś.
   adres z kłódką, „Otwórz w Chrome”, zrzut ekranu w zgłoszeniu dla agenta.
 - **Poprawki dla agentów:** koniec z fałszywym „Compilation failed (0 errors)” w ASP.NET; kod 4 tylko
   dla instalek APK; pole `devices` w `rt st --json`; pliki RemoteAppTestera same wykluczają się z gita.
-- **Nowe ikony.**
+- **Nowa ikona (0.8.1):** granatowy monogram RT na złotym tle.
 
 Aktualizacja serwera Linux (dane, projekty i telefony zostają):
 
 ```sh
-curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.0/RemoteAppTester-linux-0.8.0.tar.gz && tar xzf RemoteAppTester-linux-0.8.0.tar.gz && sudo bash RemoteAppTester-linux-0.8.0/install.sh --no-pair --preview-https
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.1/RemoteAppTester-linux-0.8.1.tar.gz && tar xzf RemoteAppTester-linux-0.8.1.tar.gz && sudo bash RemoteAppTester-linux-0.8.1/install.sh --no-pair --preview-https
 ```
 
 Wszystkie zmiany: [CHANGELOG.pl.md](CHANGELOG.pl.md).
