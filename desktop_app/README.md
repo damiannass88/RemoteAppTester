@@ -33,7 +33,8 @@ lib/
     ├── project_detail.dart  # Build: variant, Build and send, phones, live log, history
     ├── commands_tab.dart    # command editor + proposals from REMOTEAPPTESTER.md
     ├── options_tab.dart     # project options (install, launch, phones, triggers)
-    ├── phones_page.dart     # QR pairing, online state, revoking, Tailscale ACL generator
+    ├── phones_page.dart     # QR pairing, online state, revoking
+    ├── tailscale_policy_dialog.dart  # Tailscale ACL generator (phones, servers, receive-mode computers)
     └── settings_page.dart   # autostart, parallel builds, pause, diagnostics
 ```
 

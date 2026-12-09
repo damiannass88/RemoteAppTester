@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:remotetester_host/net/tailscale_policy.dart';
 
 import '../app_controller.dart';
+import 'tailscale_policy_dialog.dart';
 import 'widgets.dart';
 import '../i18n.dart';
 
@@ -23,7 +23,7 @@ class PhonesPage extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => showDialog<void>(
                 context: context,
-                builder: (_) => _TailscalePolicyDialog(
+                builder: (_) => TailscalePolicyDialog(
                   port: controller.runtime.config.listenPort,
                   previewPorts: controller.runtime.config.preview.portRange,
                 ),
@@ -137,116 +137,6 @@ class PhonesPage extends StatelessWidget {
           FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Gotowe'))),
         ],
       ),
-    );
-  }
-}
-
-/// Reguły dostępu Tailscale: wybrane telefony → wybrane komputery, tylko port RemoteAppTestera.
-class _TailscalePolicyDialog extends StatefulWidget {
-  const _TailscalePolicyDialog({required this.port, this.previewPorts});
-  final int port;
-  final String? previewPorts;
-
-  @override
-  State<_TailscalePolicyDialog> createState() => _TailscalePolicyDialogState();
-}
-
-class _TailscalePolicyDialogState extends State<_TailscalePolicyDialog> {
-  Tailnet? _tailnet;
-  String? _error;
-  final _phones = <String>{};
-  final _computers = <String>{};
-
-  @override
-  void initState() {
-    super.initState();
-    readTailnet().then((t) {
-      if (!mounted) return;
-      setState(() {
-        _tailnet = t;
-        _phones.addAll(t.phones.map((d) => d.ip));
-      });
-    }, onError: (Object e) {
-      if (mounted) setState(() => _error = e.toString());
-    });
-  }
-
-  String _policy(Tailnet t) => buildTailscalePolicy(
-        phones: t.phones.where((d) => _phones.contains(d.ip)).toList(),
-        computers: [t.self, ...t.computers.where((d) => _computers.contains(d.ip))],
-        port: widget.port,
-        previewPorts: widget.previewPorts,
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final t = _tailnet;
-    return AlertDialog(
-      title: Text(tr('Reguły dostępu Tailscale')),
-      content: SizedBox(
-        width: 640,
-        child: _error != null
-            ? Text(_error!, style: const TextStyle(color: Colors.red))
-            : t == null
-                ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
-                : SingleChildScrollView(child: _content(context, t)),
-      ),
-      actions: [
-        if (t != null)
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: _policy(t)));
-              if (context.mounted) showInfo(context, tr('Skopiowano JSON.'));
-            },
-            icon: const Icon(Icons.copy),
-            label: Text(tr('Kopiuj JSON')),
-          ),
-        FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Zamknij'))),
-      ],
-    );
-  }
-
-  Widget _content(BuildContext context, Tailnet t) {
-    final mono = TextStyle(fontFamily: 'Consolas', fontSize: 13, color: Theme.of(context).colorScheme.onSurface);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(tr('Pozwala wybranym telefonom łączyć się z RemoteAppTesterem tylko na porcie {0} (TCP). Wklej w panelu Tailscale: Access controls → JSON editor. To zastępuje całą politykę — inne reguły dopisz ręcznie.', [widget.port])),
-        SectionTitle(tr('Telefony')),
-        if (t.phones.isEmpty) Text(tr('Brak telefonów w Tailscale — zaloguj Tailscale na telefonie tym samym kontem.')),
-        for (final d in t.phones)
-          CheckboxListTile(
-            dense: true,
-            value: _phones.contains(d.ip),
-            onChanged: (v) => setState(() => v! ? _phones.add(d.ip) : _phones.remove(d.ip)),
-            title: Text(d.name),
-            subtitle: Text('${d.ip}${d.online ? tr('  ● online') : ''}'),
-          ),
-        SectionTitle(tr('Komputery z RemoteAppTesterem')),
-        CheckboxListTile(
-          dense: true,
-          value: true,
-          onChanged: null,
-          title: Text(tr('{0} (ten komputer)', [t.self.name])),
-          subtitle: Text(t.self.ip),
-        ),
-        for (final d in t.computers)
-          CheckboxListTile(
-            dense: true,
-            value: _computers.contains(d.ip),
-            onChanged: (v) => setState(() => v! ? _computers.add(d.ip) : _computers.remove(d.ip)),
-            title: Text(d.name),
-            subtitle: Text('${d.ip} · ${d.os}${d.online ? tr('  ● online') : ''}'),
-          ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: SelectableText(_policy(t), style: mono),
-        ),
-      ],
     );
   }
 }

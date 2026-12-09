@@ -33,7 +33,8 @@ lib/
     ├── project_detail.dart  # Budowanie: wariant, Zbuduj i wyślij, telefony, log na żywo, historia
     ├── commands_tab.dart    # edytor komend + propozycje z REMOTEAPPTESTER.md
     ├── options_tab.dart     # opcje projektu (instalacja, uruchomienie, telefony, wyzwalacze)
-    ├── phones_page.dart     # parowanie QR, online, odwołanie, generator ACL Tailscale
+    ├── phones_page.dart     # parowanie QR, online, odwołanie
+    ├── tailscale_policy_dialog.dart  # generator ACL Tailscale (telefony, serwery, komputery w trybie odbioru)
     └── settings_page.dart   # autostart, równoległość, wstrzymanie, diagnostyka
 ```
 

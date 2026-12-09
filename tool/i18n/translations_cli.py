@@ -309,4 +309,10 @@ T_CLI = [
     (r'rt env set KLUCZ=wartość …   ustawia zmienne (KLUCZ bez „=” — wartość ze standardowego wejścia, bez echa)', r'rt env set KEY=value …       sets variables (KEY without “=” — value from standard input, not echoed)', r'rt env set SCHLÜSSEL=Wert …  setzt Variablen (SCHLÜSSEL ohne „=“ — Wert von der Standardeingabe, ohne Echo)', r'rt env set KLÍČ=hodnota …    nastaví proměnné (KLÍČ bez „=“ — hodnota ze standardního vstupu, bez echa)'),
     (r'rt env unset KLUCZ …         usuwa zmienne', r'rt env unset KEY …           removes variables', r'rt env unset SCHLÜSSEL …     entfernt Variablen', r'rt env unset KLÍČ …          odstraní proměnné'),
     (r'zmienne środowiska podglądu web (poza repozytorium; bez sudo)', r'web preview environment variables (outside the repository; no sudo)', r'Umgebungsvariablen der Web-Vorschau (außerhalb des Repositorys; ohne sudo)', r'proměnné prostředí webového náhledu (mimo repozitář; bez sudo)'),
+    # --- rt acl --from: osobna reguła dla komputerów w trybie odbioru, 0.9.1 ---
+    (r'Komputery w trybie odbioru (łączą się jak telefon): {0}.',
+     r'Computers in receive mode (connect like a phone): {0}.',
+     r'Computer im Empfangsmodus (verbinden sich wie ein Telefon): {0}.',
+     r'Počítače v režimu příjmu (připojují se jako telefon): {0}.'),
+    (r'Komputery w Tailscale: {0}.', r'Computers in Tailscale: {0}.', r'Computer in Tailscale: {0}.', r'Počítače v Tailscale: {0}.'),
 ]

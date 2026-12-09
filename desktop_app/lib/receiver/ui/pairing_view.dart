@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:remotetester_host/config/host_config.dart' show defaultListenPort;
 import 'package:remotetester_host/net/tailscale_policy.dart';
+import 'package:remotetester_host/preview/preview_manager.dart' show PreviewSettings;
 
 import '../../i18n.dart';
+import '../../ui/tailscale_policy_dialog.dart';
 import '../../ui/widgets.dart';
 import '../receiver_controller.dart';
 import '../server_pairing.dart';
@@ -17,6 +20,18 @@ Future<String> thisComputerName() async {
     return Platform.localHostname.toLowerCase();
   }
 }
+
+/// Generator reguł Tailscale w trybie odbioru: ten komputer → serwer (jak telefon).
+/// [host] i [port] z parowania albo wklejonego linku; bez nich port domyślny.
+Future<void> showReceiverPolicyDialog(BuildContext context, {String? host, int? port}) => showDialog<void>(
+      context: context,
+      builder: (_) => TailscalePolicyDialog(
+        receiverMode: true,
+        serverHint: host,
+        port: port ?? defaultListenPort,
+        previewPorts: const PreviewSettings().portRange,
+      ),
+    );
 
 /// Parowanie z serwerem: link z `rt p` na serwerze, wklejony tutaj.
 class PairingView extends StatefulWidget {
@@ -77,13 +92,29 @@ class _PairingViewState extends State<PairingView> {
         Text(tr('Tak samo jak telefon: serwer (np. VPS) daje jednorazowy link, a ten komputer zapamiętuje go w zaszyfrowanym pliku.')),
         SectionTitle(tr('1. Tailscale')),
         Text(tr('Zainstaluj Tailscale na tym komputerze i zaloguj się tym samym kontem co na serwerze.')),
-        SectionTitle(tr('2. Link parowania na serwerze')),
+        SectionTitle(tr('2. Reguły dostępu Tailscale')),
+        Text(tr('Jeśli w panelu Tailscale masz reguły dostępu (ACL), najpierw dopuść ten komputer do serwera — inaczej połączenie się nie uda. Wygeneruj JSON tutaj albo na serwerze (RemoteAppTester 0.9 lub nowszy) i wklej go w panelu Tailscale: Access controls → JSON editor.')),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.data_object),
+            label: Text(tr('Generuj JSON dla Tailscale')),
+            onPressed: () {
+              final candidate = parsePairingLink(_link.text);
+              showReceiverPolicyDialog(context, host: candidate?.host, port: candidate?.port);
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        _Command(aclCommand),
+        SectionTitle(tr('3. Link parowania na serwerze')),
         Text(tr('Zaloguj się na serwer (ssh) i wpisz:')),
         const SizedBox(height: 6),
         _Command(pairCommand),
         const SizedBox(height: 6),
         Text(tr('Polecenie pokaże kod QR i pod nim link zaczynający się od remoteapptester://pair. Link jest jednorazowy i ważny kilka minut.')),
-        SectionTitle(tr('3. Wklej link')),
+        SectionTitle(tr('4. Wklej link')),
         TextField(
           controller: _link,
           minLines: 2,
@@ -112,10 +143,6 @@ class _PairingViewState extends State<PairingView> {
             onPressed: _busy ? null : _pair,
           ),
         ]),
-        SectionTitle(tr('Reguły dostępu Tailscale')),
-        Text(tr('Jeśli w panelu Tailscale masz reguły dostępu (ACL) z RemoteAppTestera, dopuść też ten komputer. Na serwerze wygeneruj je od nowa i wklej w panelu Tailscale:')),
-        const SizedBox(height: 6),
-        _Command(aclCommand),
       ],
     );
   }

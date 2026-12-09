@@ -39,13 +39,14 @@ repeat. You can do all of it from your phone, wherever you are.
   apps under test: **web pages in the default browser** (by itself when the AI agent reports changes),
   and **Android installers** downloaded and installed with `adb` into an emulator or a phone on a USB
   cable. It can also start builds and report problems to the agent.
-- **`rt acl --from <computer>`** lets such a computer in through the Tailscale access rules.
+- **Tailscale access rules for such a computer:** `rt acl --from <computer>` on the server, or "Generate
+  JSON for Tailscale" in the Windows app (0.9.1: a separate grant, also in receive mode).
 - **New icon:** a navy RT monogram on a gold background (phone, Windows, README).
 
 Updating a Linux server (data, projects and phones are kept):
 
 ```sh
-curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.0/RemoteAppTester-linux-0.9.0.tar.gz && tar xzf RemoteAppTester-linux-0.9.0.tar.gz && sudo bash RemoteAppTester-linux-0.9.0/install.sh --no-pair
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.1/RemoteAppTester-linux-0.9.1.tar.gz && tar xzf RemoteAppTester-linux-0.9.1.tar.gz && sudo bash RemoteAppTester-linux-0.9.1/install.sh --no-pair
 ```
 
 <details>

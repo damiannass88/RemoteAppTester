@@ -152,19 +152,24 @@ się to przy stronach (duży ekran, narzędzia przeglądarki) i aplikacjach Andr
    `RemoteAppTester-windows-x64-<wersja>.zip`).
 2. Przy pierwszym uruchomieniu wybierz **„Odbiór z serwera (VPS)”**. Jeśli RemoteAppTester już działa
    na tym komputerze: **Ustawienia → Tryb pracy → Przełącz**.
-3. Na serwerze sparuj komputer jak telefon i skopiuj link spod kodu QR:
+3. Jeśli używasz reguł dostępu Tailscale (ACL), **najpierw** dopuść ten komputer do serwera —
+   bez tego „Połącz” skończy się błędem „Brak połączenia z serwerem”. Wygeneruj reguły od nowa
+   i wklej w panelu Tailscale (Access controls → JSON editor):
+
+   ```sh
+   sudo rt acl --from moj-laptop
+   ```
+
+   Komputer dostaje osobną regułę, tylko do serwera (port usługi i porty podglądu). To samo daje
+   przycisk **Generuj JSON dla Tailscale** na ekranie parowania w Windows (od 0.9.1), także gdy
+   serwer ma jeszcze starszą wersję.
+4. Na serwerze sparuj komputer jak telefon i skopiuj link spod kodu QR:
 
    ```sh
    sudo rt p "moj-laptop"
    ```
 
-4. W Windows wklej link (`remoteapptester://pair?…`) i kliknij **Połącz**.
-5. Jeśli używasz reguł dostępu Tailscale z `rt acl`, wygeneruj je od nowa z tym komputerem i wklej
-   w panelu Tailscale:
-
-   ```sh
-   sudo rt acl --from moj-laptop
-   ```
+5. W Windows wklej link (`remoteapptester://pair?…`) i kliknij **Połącz**.
 
 Co dalej robi Windows:
 

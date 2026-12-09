@@ -24,6 +24,8 @@ import 'package:remotetester_desktop/app_mode.dart';
 import 'package:remotetester_desktop/i18n.dart';
 import 'package:remotetester_desktop/receiver/ui/receiver_home.dart';
 import 'package:remotetester_desktop/ui/mode_choice_page.dart';
+import 'package:remotetester_desktop/ui/tailscale_policy_dialog.dart';
+import 'package:remotetester_host/net/tailscale_policy.dart';
 import 'package:remotetester_desktop/receiver/adb.dart';
 import 'package:remotetester_desktop/receiver/preview_tunnel.dart';
 import 'package:remotetester_desktop/receiver/receiver_controller.dart';
@@ -269,6 +271,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: ReceiverHomePage(controller: c)));
       expect(find.text('Połącz ten komputer z serwerem RemoteAppTester'), findsOneWidget);
       expect(find.textContaining('rt p "'), findsOneWidget);
+      // Reguły dostępu są przed linkiem parowania — bez nich połączenie się nie uda.
+      expect(tester.getTopLeft(find.text('2. Reguły dostępu Tailscale')).dy,
+          lessThan(tester.getTopLeft(find.text('3. Link parowania na serwerze')).dy));
+      expect(find.text('Generuj JSON dla Tailscale'), findsOneWidget);
 
       server.addProject('apka');
       await tester.runAsync(() async {
@@ -286,6 +292,7 @@ void main() {
       expect(find.text('Tryb pracy'), findsOneWidget);
       expect(find.text('Przełącz na: Ten komputer buduje aplikacje'), findsOneWidget);
       expect(find.text('Otwieraj stronę, gdy agent AI zgłosi zmiany'), findsOneWidget);
+      expect(find.text('Generuj JSON dla Tailscale'), findsOneWidget);
 
       await tester.runAsync(() async {
         await c.unpair();
@@ -319,6 +326,79 @@ void main() {
     expect(find.text('Ten komputer buduje aplikacje'), findsOneWidget);
     await tester.tap(find.text('Odbiór z serwera (VPS)'));
     expect(chosen, AppMode.receiver);
+  });
+
+  group('reguły dostępu Tailscale', () {
+    // Sieć widziana z komputera „dell”: VPS, drugi komputer i telefon.
+    final tailnet = parseTailscaleStatus('''
+{
+  "Self": {"HostName": "DELL", "DNSName": "dell.tail2ff74a.ts.net.", "OS": "windows", "TailscaleIPs": ["100.81.17.106"], "Online": true},
+  "Peer": {
+    "a": {"DNSName": "xiaomi-15-ultra.tail2ff74a.ts.net.", "OS": "android", "TailscaleIPs": ["100.111.210.37"], "Online": true},
+    "b": {"DNSName": "agents-vps.tail2ff74a.ts.net.", "OS": "linux", "TailscaleIPs": ["100.80.58.28"], "Online": true},
+    "c": {"DNSName": "laptop.tail2ff74a.ts.net.", "OS": "windows", "TailscaleIPs": ["100.64.0.9"], "Online": false}
+  }
+}''');
+
+    Future<List<Object?>> grants(WidgetTester tester) async {
+      await tester.pump();
+      final json = tester.widget<SelectableText>(find.byType(SelectableText).last).data!;
+      return (jsonDecode(json) as Map)['grants'] as List<Object?>;
+    }
+
+    Future<void> open(WidgetTester tester, Widget dialog) async {
+      UiSettings.language.value = AppLanguage.pl;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 1600);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: dialog)));
+      await tester.pump();
+    }
+
+    testWidgets('tryb odbioru: ten komputer → serwer z parowania, osobna reguła', (tester) async {
+      await open(
+        tester,
+        TailscalePolicyDialog(
+          receiverMode: true,
+          serverHint: '100.80.58.28',
+          port: 47051,
+          previewPorts: '47100-47109',
+          loadTailnet: () async => tailnet,
+        ),
+      );
+      expect(find.text('Komputery w trybie odbioru (łączą się jak telefon)'), findsOneWidget);
+      expect(find.text('dell (ten komputer)'), findsOneWidget);
+      const ip = ['tcp:47051', 'tcp:47100-47109'];
+      expect(await grants(tester), [
+        {'src': ['xiaomi-15-ultra'], 'dst': ['agents-vps'], 'ip': ip},
+        {'src': ['dell'], 'dst': ['agents-vps'], 'ip': ip},
+      ]);
+    });
+
+    testWidgets('tryb odbioru bez wskazanego serwera: prośba o wybór, nic nie otwiera', (tester) async {
+      await open(
+        tester,
+        TailscalePolicyDialog(receiverMode: true, port: 47051, previewPorts: '47100-47109', loadTailnet: () async => tailnet),
+      );
+      expect(find.text('Zaznacz serwer, z którym łączy się ten komputer.'), findsOneWidget);
+      expect(await grants(tester), isEmpty);
+    });
+
+    testWidgets('tryb serwera: zaznaczony komputer w trybie odbioru dostaje dostęp do tego komputera', (tester) async {
+      await open(
+        tester,
+        TailscalePolicyDialog(port: 47051, previewPorts: '47100-47109', loadTailnet: () async => tailnet),
+      );
+      expect((await grants(tester)).length, 1);
+      // Druga lista komputerów to „w trybie odbioru”.
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'laptop').last);
+      const ip = ['tcp:47051', 'tcp:47100-47109'];
+      expect(await grants(tester), [
+        {'src': ['xiaomi-15-ultra'], 'dst': ['dell'], 'ip': ip},
+        {'src': ['laptop'], 'dst': ['dell'], 'ip': ip},
+      ]);
+    });
   });
 
   group('tunel podglądu', () {

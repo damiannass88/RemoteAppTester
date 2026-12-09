@@ -383,30 +383,36 @@ Future<int> _tailscaleAcl(List<String> args) async {
     stderr.writeln(e.message);
     return 1;
   }
-  TailnetDevice? find(String name) =>
-      tailnet.peers.where((d) => d.name.toLowerCase() == name.toLowerCase() || d.ip == name).firstOrNull;
+  final available = tailnet.computers.map((d) => d.name).join(', ');
   final computers = [tailnet.self];
   for (final name in extra) {
-    final match = find(name);
+    final match = tailnet.find(name);
     if (match == null) {
-      stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, tailnet.computers.map((d) => d.name).join(', ')]));
+      stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, available]));
       return 64;
     }
-    computers.add(match);
+    if (!computers.contains(match)) computers.add(match);
   }
-  // Komputery w trybie odbioru (aplikacja Windows) łączą się jak telefony.
-  final phones = [...tailnet.phones];
+  // Komputery w trybie odbioru (aplikacja Windows) łączą się jak telefony — osobna reguła.
+  final receiving = <TailnetDevice>[];
   for (final name in receivers) {
-    final match = find(name);
+    final match = tailnet.find(name);
     if (match == null) {
-      stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, tailnet.computers.map((d) => d.name).join(', ')]));
+      stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, available]));
       return 64;
     }
-    if (!phones.contains(match)) phones.add(match);
+    if (!receiving.contains(match)) receiving.add(match);
   }
+  final phones = tailnet.phones;
   final config = HostConfig.load(hostConfigPath);
   final port = config.listenPort;
-  stdout.writeln(buildTailscalePolicy(phones: phones, computers: computers, port: port, previewPorts: config.preview.portRange));
+  stdout.writeln(buildTailscalePolicy(
+    phones: phones,
+    computers: computers,
+    receivers: receiving,
+    port: port,
+    previewPorts: config.preview.portRange,
+  ));
   stderr
     ..writeln()
     ..writeln(tr('Telefony: {0}. Komputery: {1}. Porty: {2} (usługa) i {3} (podgląd stron).', [
@@ -414,10 +420,17 @@ Future<int> _tailscaleAcl(List<String> args) async {
       computers.map((d) => d.name).join(', '),
       port,
       config.preview.portRange,
-    ]))
+    ]));
+  if (receiving.isNotEmpty) {
+    stderr.writeln(tr('Komputery w trybie odbioru (łączą się jak telefon): {0}.', [receiving.map((d) => d.name).join(', ')]));
+  }
+  stderr
     ..writeln(tr('Wklej w panelu Tailscale: Access controls → JSON editor. To zastępuje całą politykę — inne reguły dopisz ręcznie.'))
     ..writeln(tr('RemoteAppTester działa też na innym komputerze? Dodaj go: rt acl --with <nazwa>'))
     ..writeln(tr('Komputer z Windows w trybie odbioru (łączy się jak telefon)? Dodaj go: rt acl --from <nazwa>'));
+  if (receiving.isEmpty && tailnet.computers.isNotEmpty) {
+    stderr.writeln(tr('Komputery w Tailscale: {0}.', [available]));
+  }
   if (phones.isEmpty) stderr.writeln(tr('Brak telefonów w Tailscale — zaloguj Tailscale na telefonie tym samym kontem.'));
   return 0;
 }
