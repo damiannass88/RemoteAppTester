@@ -4,6 +4,39 @@
 
 Older versions: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (in Polish).
 
+## 0.9.1 — Tailscale access rules for a computer in receive mode
+
+**Updating** (data, assigned projects and paired phones are kept):
+
+- Linux / VPS, one command:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.1/RemoteAppTester-linux-0.9.1.tar.gz && tar xzf RemoteAppTester-linux-0.9.1.tar.gz && sudo bash RemoteAppTester-linux-0.9.1/install.sh --no-pair
+  ```
+- Windows: extract the new package and run `install.cmd`. The working mode and pairing are kept.
+- Phone: install the new `.apk` over the old one (same signing key, no uninstall needed).
+
+### Fixes
+
+1. **`rt acl --from <computer>` gives a computer in receive mode its own grant.** Phones keep their
+   grant, and the Windows computer gets a separate one to the servers only (service port and preview
+   ports). If the same computer is also listed with `--with` (it builds at some times and receives at
+   others), it gets no rule to itself. `--from` takes the Tailscale name, the full MagicDNS name or
+   the IP address. Example on a VPS, with `dell` in receive mode connecting to the server:
+   ```jsonc
+   "grants": [
+     {"src": ["galaxy-m51-nass", "xiaomi-15-ultra"], "dst": ["agents-vps"], "ip": ["tcp:47051", "tcp:47100-47109"]},
+     {"src": ["dell"], "dst": ["agents-vps"], "ip": ["tcp:47051", "tcp:47100-47109"]}
+   ]
+   ```
+2. **The Tailscale JSON generator in the Windows app knows about computers in receive mode.**
+   - "This computer builds the apps" mode (Phones → Generate JSON for Tailscale): a new list,
+     "Computers in receive mode (connect like a phone)".
+   - Receive mode: the generator is here too (pairing screen and Settings → Server). This computer is
+     the source, and the server from the pairing (or from the pasted link) is selected for you. It also
+     works when the server still runs an older version without `--from`.
+3. **Pairing screen in receive mode: access rules are now step 2, before the pairing link.** They
+   used to be at the end, and without them "Connect" ended with "No connection to the server".
+
 ## 0.9.0 — receive mode on Windows: the computer connects to a VPS like a phone
 
 Also includes the new icon from 0.8.1 (that version was not published on its own).

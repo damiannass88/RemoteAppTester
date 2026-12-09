@@ -39,13 +39,14 @@ z telefonu, gdziekolwiek jesteś.
   testowane aplikacje: **strony web w domyślnej przeglądarce** (same, gdy agent AI zgłosi zmiany),
   a **instalki Android** pobiera i instaluje przez `adb` w emulatorze albo na telefonie na kablu.
   Może też zlecać buildy i zgłaszać problemy agentowi.
-- **`rt acl --from <komputer>`** dopuszcza taki komputer w regułach dostępu Tailscale.
+- **Reguły dostępu Tailscale dla takiego komputera:** `rt acl --from <komputer>` na serwerze albo
+  „Generuj JSON dla Tailscale” w aplikacji Windows (0.9.1: osobna reguła, także w trybie odbioru).
 - **Nowa ikona:** granatowy monogram RT na złotym tle (telefon, Windows, README).
 
 Aktualizacja serwera Linux (dane, projekty i telefony zostają):
 
 ```sh
-curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.0/RemoteAppTester-linux-0.9.0.tar.gz && tar xzf RemoteAppTester-linux-0.9.0.tar.gz && sudo bash RemoteAppTester-linux-0.9.0/install.sh --no-pair
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.1/RemoteAppTester-linux-0.9.1.tar.gz && tar xzf RemoteAppTester-linux-0.9.1.tar.gz && sudo bash RemoteAppTester-linux-0.9.1/install.sh --no-pair
 ```
 
 <details>

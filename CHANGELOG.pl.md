@@ -4,6 +4,39 @@
 
 Wcześniejsze wersje: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
+## 0.9.1 — reguły dostępu Tailscale dla komputera w trybie odbioru
+
+**Aktualizacja** (dane, przypisane projekty i sparowane telefony zostają):
+
+- Linux / VPS, jedno polecenie:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.1/RemoteAppTester-linux-0.9.1.tar.gz && tar xzf RemoteAppTester-linux-0.9.1.tar.gz && sudo bash RemoteAppTester-linux-0.9.1/install.sh --no-pair
+  ```
+- Windows: rozpakuj nową paczkę i uruchom `install.cmd`. Tryb pracy i parowanie zostają.
+- Telefon: zainstaluj nowy plik `.apk` na poprzedni (ten sam klucz podpisu, bez odinstalowywania).
+
+### Poprawki
+
+1. **`rt acl --from <komputer>` daje osobną regułę dla komputera w trybie odbioru.** Telefony mają
+   swoją regułę, a komputer z Windows swoją, tylko do serwerów (port usługi i porty podglądu). Jeśli
+   ten sam komputer jest też na liście `--with` (raz buduje, raz odbiera), nie dostaje reguły do
+   samego siebie. `--from` przyjmuje nazwę z Tailscale, pełną nazwę MagicDNS albo adres IP.
+   Przykład na VPS, gdy `dell` w trybie odbioru łączy się z serwerem:
+   ```jsonc
+   "grants": [
+     {"src": ["galaxy-m51-nass", "xiaomi-15-ultra"], "dst": ["agents-vps"], "ip": ["tcp:47051", "tcp:47100-47109"]},
+     {"src": ["dell"], "dst": ["agents-vps"], "ip": ["tcp:47051", "tcp:47100-47109"]}
+   ]
+   ```
+2. **Generator JSON dla Tailscale w aplikacji Windows zna komputery w trybie odbioru.**
+   - Tryb „Ten komputer buduje aplikacje” (Telefony → Generuj JSON dla Tailscale): nowa lista
+     „Komputery w trybie odbioru (łączą się jak telefon)”.
+   - Tryb odbioru: generator jest też tutaj (ekran parowania i Ustawienia → Serwer). Ten komputer jest
+     źródłem, a serwer z parowania (albo z wklejonego linku) jest zaznaczony sam. Działa także wtedy,
+     gdy serwer ma jeszcze starszą wersję bez `--from`.
+3. **Ekran parowania w trybie odbioru: reguły dostępu są teraz krokiem 2, przed linkiem parowania.**
+   Wcześniej były na końcu, a bez nich „Połącz” kończyło się błędem „Brak połączenia z serwerem”.
+
 ## 0.9.0 — tryb odbioru w Windows: komputer łączy się z VPS jak telefon
 
 Zawiera też nową ikonę z 0.8.1 (ta wersja nie była osobno publikowana).

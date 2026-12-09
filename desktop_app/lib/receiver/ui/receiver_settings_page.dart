@@ -9,6 +9,7 @@ import '../../ui/mode_choice_page.dart';
 import '../../ui/settings_page.dart';
 import '../../ui/widgets.dart';
 import '../receiver_controller.dart';
+import 'pairing_view.dart';
 import 'receiver_home.dart';
 
 /// Ustawienia w trybie odbioru: tryb pracy, serwer, otwieranie aplikacji, wygląd.
@@ -46,6 +47,11 @@ class ReceiverSettingsPage extends StatelessWidget {
             padding: const EdgeInsets.only(left: 16),
             child: Wrap(spacing: 8, children: [
               OutlinedButton.icon(onPressed: c.connect, icon: const Icon(Icons.refresh), label: Text(tr('Połącz ponownie'))),
+              OutlinedButton.icon(
+                onPressed: () => showReceiverPolicyDialog(context, host: pairing.host, port: pairing.port),
+                icon: const Icon(Icons.data_object),
+                label: Text(tr('Generuj JSON dla Tailscale')),
+              ),
               TextButton.icon(
                 icon: const Icon(Icons.link_off),
                 label: Text(tr('Rozłącz i usuń parowanie')),

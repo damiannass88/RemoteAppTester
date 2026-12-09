@@ -151,19 +151,24 @@ web pages (big screen, browser developer tools) and Android apps in an emulator.
    `RemoteAppTester-windows-x64-<version>.zip` package) on Windows.
 2. On first start choose **"Receive from a server (VPS)"**. If RemoteAppTester already runs on this
    computer: **Settings → Working mode → Switch**.
-3. On the server, pair the computer like a phone and copy the link below the QR code:
+3. If you use Tailscale access rules (ACL), **first** let this computer reach the server — without
+   that, "Connect" ends with "No connection to the server". Generate the rules again and paste them
+   into the Tailscale admin console (Access controls → JSON editor):
+
+   ```sh
+   sudo rt acl --from my-laptop
+   ```
+
+   The computer gets its own grant, to the server only (service port and preview ports). The
+   **Generate JSON for Tailscale** button on the Windows pairing screen (since 0.9.1) gives the same,
+   also when the server still runs an older version.
+4. On the server, pair the computer like a phone and copy the link below the QR code:
 
    ```sh
    sudo rt p "my-laptop"
    ```
 
-4. In Windows paste the link (`remoteapptester://pair?…`) and click **Connect**.
-5. If you use Tailscale access rules from `rt acl`, generate them again with this computer and paste
-   them into the Tailscale admin console:
-
-   ```sh
-   sudo rt acl --from my-laptop
-   ```
+5. In Windows paste the link (`remoteapptester://pair?…`) and click **Connect**.
 
 What Windows does next:
 
