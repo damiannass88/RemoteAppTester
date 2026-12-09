@@ -38,7 +38,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$HostVersion = '0.8.0'
+$HostVersion = '0.9.0'
 $LegacyTaskName = 'RemoteTester'
 $LegacyInstallDir = Join-Path $env:LOCALAPPDATA 'Programs\RemoteTester'
 $LegacyDataDir = Join-Path $env:LOCALAPPDATA 'RemoteTester'

@@ -7,7 +7,9 @@ import 'package:remotetester_host/server/host_runtime.dart';
 import 'package:remotetester_host/sound/tones.dart';
 
 import '../app_controller.dart';
+import '../app_mode.dart';
 import '../sound_player.dart';
+import 'mode_choice_page.dart';
 import 'widgets.dart';
 import '../i18n.dart';
 
@@ -53,14 +55,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool? _autostart;
   List<CheckResult>? _doctor;
-
-  @override
-  void initState() {
-    super.initState();
-    autostartEnabled().then((v) => mounted ? setState(() => _autostart = v) : null);
-  }
 
   Future<void> _setParallel(int value) async {
     final c = widget.controller;
@@ -82,22 +77,13 @@ class _SettingsPageState extends State<SettingsPage> {
       padding: const EdgeInsets.all(20),
       children: [
         Text(tr('Ustawienia'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-        SectionTitle(tr('Praca w tle')),
-        SwitchListTile(
-          title: Text(tr('Uruchamiaj przy logowaniu do Windows')),
-          subtitle: Text(tr('Start schowany w zasobniku — telefony i agenci AI mogą zlecać buildy od razu.')),
-          value: _autostart ?? false,
-          onChanged: _autostart == null
-              ? null
-              : (v) async {
-                  try {
-                    await setAutostart(v);
-                    setState(() => _autostart = v);
-                  } on Object catch (e) {
-                    if (context.mounted) showError(context, e.toString());
-                  }
-                },
+        SectionTitle(tr('Tryb pracy')),
+        ModeSwitchSection(
+          current: AppMode.host,
+          warning: tr('W trybie odbioru ten komputer nie buduje projektów i nie obsługuje telefonów ani poleceń rt b — robi to serwer.'),
         ),
+        SectionTitle(tr('Praca w tle')),
+        AutostartTile(subtitle: tr('Start schowany w zasobniku — telefony i agenci AI mogą zlecać buildy od razu.')),
         SwitchListTile(
           title: Text(tr('Wstrzymaj nowe buildy')),
           subtitle: Text(tr('Trwające buildy kończą się normalnie; nowe zlecenia (telefon, rt b) są odrzucane.')),
@@ -113,45 +99,7 @@ class _SettingsPageState extends State<SettingsPage> {
             onChanged: (v) => v == null ? null : _setParallel(v),
           ),
         ),
-        SectionTitle(tr('Wygląd')),
-        ValueListenableBuilder<ThemeMode>(
-          valueListenable: UiSettings.themeMode,
-          builder: (context, mode, _) => SwitchListTile(
-            secondary: const Icon(Icons.dark_mode_outlined),
-            title: Text(tr('Tryb ciemny')),
-            subtitle: Text(tr('Ciemny granatowy motyw aplikacji.')),
-            value: mode == ThemeMode.dark,
-            onChanged: UiSettings.setDark,
-          ),
-        ),
-        ValueListenableBuilder<AppLanguage>(
-          valueListenable: UiSettings.language,
-          builder: (context, language, _) => ListTile(
-            leading: const Icon(Icons.language),
-            title: Text(tr('Język')),
-            trailing: DropdownButton<AppLanguage>(
-                  value: language,
-                  items: [
-                    DropdownMenuItem(value: AppLanguage.system, child: Text(tr('Jak w systemie'))),
-                    for (final entry in languageNames.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-                  ],
-                  onChanged: (v) => v == null ? null : UiSettings.setLanguage(v),
-                ),
-          ),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: SoundPlayer.enabled,
-          builder: (context, on, _) => SwitchListTile(
-            secondary: const Icon(Icons.volume_up_outlined),
-            title: Text(tr('Odtwarzaj dźwięki')),
-            subtitle: Text(tr('Krótkie tony: koniec builda, instalacja na telefonie, zgłoszenie agenta AI.')),
-            value: on,
-            onChanged: (v) {
-              SoundPlayer.setEnabled(v);
-              if (v) SoundPlayer.play(SoundEvent.installed);
-            },
-          ),
-        ),
+        const AppearanceSettings(),
         SectionTitle(tr('Połączenie z telefonami')),
         ListTile(
           leading: const Icon(Icons.lan),
@@ -207,4 +155,88 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     );
   }
+}
+
+/// Autostart przy logowaniu do Windows (wpis HKCU\...\Run) — oba tryby.
+class AutostartTile extends StatefulWidget {
+  const AutostartTile({super.key, required this.subtitle});
+  final String subtitle;
+
+  @override
+  State<AutostartTile> createState() => _AutostartTileState();
+}
+
+class _AutostartTileState extends State<AutostartTile> {
+  bool? _autostart;
+
+  @override
+  void initState() {
+    super.initState();
+    autostartEnabled().then((v) => mounted ? setState(() => _autostart = v) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        title: Text(tr('Uruchamiaj przy logowaniu do Windows')),
+        subtitle: Text(widget.subtitle),
+        value: _autostart ?? false,
+        onChanged: _autostart == null
+            ? null
+            : (v) async {
+                try {
+                  await setAutostart(v);
+                  setState(() => _autostart = v);
+                } on Object catch (e) {
+                  if (context.mounted) showError(context, e.toString());
+                }
+              },
+      );
+}
+
+/// Wygląd, język i dźwięki — oba tryby.
+class AppearanceSettings extends StatelessWidget {
+  const AppearanceSettings({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SectionTitle(tr('Wygląd')),
+        ValueListenableBuilder<ThemeMode>(
+          valueListenable: UiSettings.themeMode,
+          builder: (context, mode, _) => SwitchListTile(
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: Text(tr('Tryb ciemny')),
+            subtitle: Text(tr('Ciemny granatowy motyw aplikacji.')),
+            value: mode == ThemeMode.dark,
+            onChanged: UiSettings.setDark,
+          ),
+        ),
+        ValueListenableBuilder<AppLanguage>(
+          valueListenable: UiSettings.language,
+          builder: (context, language, _) => ListTile(
+            leading: const Icon(Icons.language),
+            title: Text(tr('Język')),
+            trailing: DropdownButton<AppLanguage>(
+                  value: language,
+                  items: [
+                    DropdownMenuItem(value: AppLanguage.system, child: Text(tr('Jak w systemie'))),
+                    for (final entry in languageNames.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                  ],
+                  onChanged: (v) => v == null ? null : UiSettings.setLanguage(v),
+                ),
+          ),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: SoundPlayer.enabled,
+          builder: (context, on, _) => SwitchListTile(
+            secondary: const Icon(Icons.volume_up_outlined),
+            title: Text(tr('Odtwarzaj dźwięki')),
+            subtitle: Text(tr('Krótkie tony: koniec builda, instalacja na telefonie, zgłoszenie agenta AI.')),
+            value: on,
+            onChanged: (v) {
+              SoundPlayer.setEnabled(v);
+              if (v) SoundPlayer.play(SoundEvent.installed);
+            },
+          ),
+        ),
+      ]);
 }

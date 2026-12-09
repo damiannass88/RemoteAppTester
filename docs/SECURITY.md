@@ -63,6 +63,23 @@ a każde wejście wymaga jednorazowego tokenu z uwierzytelnionego RPC (potem cia
 | Lokalizacja i aparat dla strony | strona testowana pyta o dane telefonu | najpierw okno RemoteAppTestera z adresem strony, potem uprawnienie Androida (pytane dopiero wtedy); zgoda tylko na tę stronę, nie jest zapamiętywana; mikrofon zawsze odmawiany | działa |
 | „Otwórz w Chrome” | adres z tokenem w historii Chrome | token działa tylko w tailnecie i tylko dopóki działa ten podgląd (nowy start = nowy token) | ryzyko świadome |
 
+## Tryb odbioru w Windows (0.9)
+
+Komputer z Windows w trybie odbioru łączy się z serwerem (np. VPS) jak telefon. Zasada się nie
+zmienia: serwer jest jedynym źródłem komend, a odbiornik wskazuje tylko identyfikatory projektów.
+
+| Zmiana | Ryzyko | Zabezpieczenie / decyzja | Stan |
+|---|---|---|---|
+| Nowy rodzaj klienta gRPC | słabszy kanał niż na telefonie | ten sam protokół: TLS z certyfikatem przypiętym odciskiem z linku parowania (inny certyfikat = przerwane połączenie i komunikat, bez „zaufaj mimo to”) i HMAC z nonce/znacznikiem czasu na każdym żądaniu; wszystkie RPC przez jedną klasę, która zawsze podpisuje | działa |
+| Dane parowania na dysku Windows | kradzież sekretu albo podmiana odcisku certyfikatu | adres, sekret i odcisk w jednym pliku `receiver/server.bin` chronionym DPAPI (konto Windows), jak sekrety hosta; jednorazowy kod z linku od razu wymieniany na własny sekret (`RotateSecret`), potem co 30 dni; dopiero udana wymiana zapisuje parowanie | działa |
+| Ponawianie po odrzuceniu | blokada adresu na serwerze, szum w logu | po `unauthenticated` albo zmianie certyfikatu aplikacja przestaje ponawiać i czeka na nowe parowanie albo „Połącz ponownie” | działa |
+| Lokalny tunel podglądu (gdy serwer nie ma HTTPS Tailscale) | inny program na tym komputerze łączy się z tunelem; podstawiony serwer | tunel słucha tylko na pętli zwrotnej (127.0.0.1 i ::1) na losowym porcie, a po drugiej stronie przyjmuje WYŁĄCZNIE certyfikat z parowania; do strony i tak potrzebny jest token podglądu (ciasteczko HttpOnly). Lokalny program tego samego użytkownika mógłby korzystać z tunelu tylko z tokenem; konto Windows to granica zaufania | ryzyko świadome |
+| Adres z tokenem w domyślnej przeglądarce | token w historii przeglądarki | jak „Otwórz w Chrome” na telefonie: token działa tylko w tailnecie i tylko dopóki działa ten podgląd | ryzyko świadome |
+| Instalka APK na Windows | podmieniona albo uszkodzona instalka trafia do emulatora/telefonu | pobieranie tym samym uwierzytelnionym kanałem, SHA-256 całego pliku z ostatniego fragmentu; niezgodna suma = plik usunięty; `adb install -r` tylko z pliku, który przeszedł kontrolę; instalka tylko w katalogu danych (3 ostatnie na projekt) | działa |
+| Automatyczne otwieranie stron | strona otwiera się bez kliknięcia po sygnale agenta | to strona testowanego projektu z serwera, którą agent i tak może zmienić; opcję można wyłączyć; nowe karty tylko po włączeniu osobnej opcji (najwyżej co 15 s) | ryzyko świadome |
+| `rt acl --from` | szersza reguła dostępu | dopuszcza wskazane urządzenie wyłącznie na port usługi i porty podglądu, jak telefony; bez `funnel` | działa |
+| Jedna kopia aplikacji w trybie odbioru | inny program prosi o pokazanie okna | gniazdo na 127.0.0.1:47058 rozumie tylko prośbę „pokaż okno”; nic innego nie wykonuje | działa |
+
 ## Checklist
 
 ### Sieć i transport

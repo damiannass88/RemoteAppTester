@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon-512.png" width="96" alt="Ikona RemoteAppTester: telefon z zieloną strzałką instalacji i falami sygnału">
+<img src="docs/assets/icon-512.png" width="96" alt="Ikona RemoteAppTester: granatowy monogram RT na złotym tle">
 
 <img src="docs/assets/readme/hero-pl.svg" width="100%" alt="RemoteAppTester: piszesz agentowi AI, co ma zbudować, a nowa wersja sama trafia na Twój telefon">
 
@@ -28,10 +28,28 @@ Twoją prywatną sieć. Testujesz, mówisz agentowi, co poprawić, i tak w kół
 z telefonu, gdziekolwiek jesteś.
 
 > [!NOTE]
-> **Wersja beta (0.8.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
+> **Wersja beta (0.9.x).** Autor używa jej codziennie, ale mogą zdarzyć się niedoróbki. Używaj
 > telefonu testowego i projektów testowych. Zobacz [zastrzeżenia](#-zastrzeżenia).
 
-## 🆕 Nowości w 0.8
+## 🆕 Nowości w 0.9
+
+- **Windows jako odbiornik z serwera (VPS).** Aplikacja Windows ma teraz dwa tryby: „Ten komputer
+  buduje aplikacje” (jak dotąd) albo **„Odbiór z serwera”**. W trybie odbioru komputer paruje się
+  z serwerem jak telefon (`sudo rt p "nazwa"` na serwerze, link wklejony w Windows) i otwiera
+  testowane aplikacje: **strony web w domyślnej przeglądarce** (same, gdy agent AI zgłosi zmiany),
+  a **instalki Android** pobiera i instaluje przez `adb` w emulatorze albo na telefonie na kablu.
+  Może też zlecać buildy i zgłaszać problemy agentowi.
+- **`rt acl --from <komputer>`** dopuszcza taki komputer w regułach dostępu Tailscale.
+- **Nowa ikona:** granatowy monogram RT na złotym tle (telefon, Windows, README).
+
+Aktualizacja serwera Linux (dane, projekty i telefony zostają):
+
+```sh
+curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.0/RemoteAppTester-linux-0.9.0.tar.gz && tar xzf RemoteAppTester-linux-0.9.0.tar.gz && sudo bash RemoteAppTester-linux-0.9.0/install.sh --no-pair
+```
+
+<details>
+<summary>Nowości w 0.8</summary>
 
 - **Podgląd stron po HTTPS** pod nazwą MagicDNS (`https://komputer.tailnet.ts.net:port`): działają
   passkey (w Chrome), geolokalizacja, service workery i ciasteczka `Secure`. Aplikacja dostaje swój
@@ -43,13 +61,8 @@ z telefonu, gdziekolwiek jesteś.
   adres z kłódką, „Otwórz w Chrome”, zrzut ekranu w zgłoszeniu dla agenta.
 - **Poprawki dla agentów:** koniec z fałszywym „Compilation failed (0 errors)” w ASP.NET; kod 4 tylko
   dla instalek APK; pole `devices` w `rt st --json`; pliki RemoteAppTestera same wykluczają się z gita.
-- **Nowe ikony.**
 
-Aktualizacja serwera Linux (dane, projekty i telefony zostają):
-
-```sh
-curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.8.0/RemoteAppTester-linux-0.8.0.tar.gz && tar xzf RemoteAppTester-linux-0.8.0.tar.gz && sudo bash RemoteAppTester-linux-0.8.0/install.sh --no-pair --preview-https
-```
+</details>
 
 Wszystkie zmiany: [CHANGELOG.pl.md](CHANGELOG.pl.md).
 
@@ -88,6 +101,7 @@ Wszystkie zmiany: [CHANGELOG.pl.md](CHANGELOG.pl.md).
 |:-:|---|---|
 | 🪟 | **Windows 10/11**: aplikacja okienkowa + polecenie `rt` | Masz komputer, który może być włączony. Najprostszy start. |
 | 🐧 | **Linux / VPS**: usługa w tle + polecenie `rt` | Mały wynajęty serwer (np. Contabo, Hetzner, OVH), który działa 24/7, także dla agenta AI. |
+| 🪟 | **Windows 10/11 w trybie odbioru**: łączy się z serwerem jak telefon | Projekty i agent są na VPS, a testujesz na komputerze: strony w przeglądarce, aplikacje Android w emulatorze (adb). |
 | 📱 | **Telefon z Androidem**: pilot | Projekty, buildy, instalacje, podglądy. Blokowany odciskiem palca. |
 
 **Jeszcze nie: iPhone/iOS i macOS.** Budowanie na iOS wymaga Maca, a autor nie ma sprzętu Apple, żeby
