@@ -4,6 +4,63 @@
 
 Older versions: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (in Polish).
 
+## 0.9.0 — receive mode on Windows: the computer connects to a VPS like a phone
+
+Also includes the new icon from 0.8.1 (that version was not published on its own).
+
+**Updating** (data, assigned projects and paired phones are kept):
+
+- Linux / VPS, one command:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.0/RemoteAppTester-linux-0.9.0.tar.gz && tar xzf RemoteAppTester-linux-0.9.0.tar.gz && sudo bash RemoteAppTester-linux-0.9.0/install.sh --no-pair
+  ```
+- Windows: extract the new package and run `install.cmd`. An existing installation stays in
+  "This computer builds the apps" mode; turn on receive mode in **Settings → Working mode**.
+- Phone: install the new `.apk` over the old one (same signing key, no uninstall needed).
+
+### New
+
+1. **Working mode choice in the Windows app.** On first start (and in Settings → Working mode) you choose:
+   - **This computer builds the apps** (as before): projects, builds, the server for phones, `rt b`;
+   - **Receive from a server (VPS)**: projects and the AI agent live on a server and Windows connects
+     to it like a phone.
+
+   Switching restarts the app. The data of both modes is kept, so you can switch back.
+2. **Receive mode: Windows connects to the server and opens the apps under test.**
+   - **Pairing** like a phone: run `sudo rt p "computer-name"` on the server and paste the
+     `remoteapptester://pair?…` link in Windows. The computer immediately swaps the single-use code
+     for its own secret. The pairing data (address, secret, certificate fingerprint) is stored in a
+     DPAPI-encrypted file.
+   - **Web apps:** "Open in browser" starts the preview on the server and opens the page in the
+     default Windows browser. With Tailscale HTTPS (0.8) it is the plain
+     `https://server.tailnet.ts.net:port` address. Without it the page goes through a **local tunnel**
+     `http://localhost:<port>` that checks the server certificate against the pairing fingerprint
+     (like the phone's WebView), so the browser shows no warning.
+   - **When the AI agent reports changes** (`rt sg`), the web app page opens by itself (option, on by
+     default). Changes to a page that is already open play a sound and show "refresh (F5)"; a new tab
+     after every change is also available. The agent sees the computer with the page open as a viewer
+     in `rt st`.
+   - **Report a problem to the agent:** a description and an optional screenshot (PNG/JPEG up to 6 MB)
+     go to `.remoteapptester-feedback.md` in the project folder on the server.
+   - **Android apps:** "Build and download" (when the project allows builds from phones), a live build
+     log, "Download the latest version" and a "Send new versions to this computer" switch. The installer
+     is checked with SHA-256 and then **installed with adb** into an Android emulator or a phone on a
+     USB cable when adb and a device are present (adb from Android Studio / Platform-Tools is found
+     automatically). Otherwise the installer waits in the folder ("Show in folder").
+   - The status bar shows the server connection, open pages, new-version listening and the adb device.
+     After a rejected pairing or a changed certificate the app stops retrying and asks you to pair
+     again instead of getting locked out on the server.
+   - Start at login works in receive mode too: the app starts hidden in the tray and connects to the
+     server right away.
+3. **`rt acl --from <computer>`:** Tailscale access rules let a computer in receive mode in just like
+   phones (service port and preview ports). Without RemoteAppTester ACL rules there is nothing to do.
+
+### Security
+
+Assessment in [docs/en/SECURITY.md](docs/en/SECURITY.md#receive-mode-on-windows-09). In short: the same
+channel as the phone (TLS with a pinned certificate + HMAC on every request), the secret in DPAPI, and
+the preview tunnel listens on loopback only and accepts only the pairing certificate.
+
 ## 0.8.1 — new icon
 
 **Updating** (data, assigned projects and paired phones are kept):

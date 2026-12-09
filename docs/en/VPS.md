@@ -142,6 +142,37 @@ sudo bash install.sh --add-user agent
 **Never give the agent account `sudo`**, and never store passwords, production signing keys or tokens
 for important accounts in its folder.
 
+## 5a. Testing on a Windows computer (receive mode, since 0.9)
+
+You can test apps from the server not only on a phone but also on a Windows computer. It helps with
+web pages (big screen, browser developer tools) and Android apps in an emulator.
+
+1. Install Tailscale (the same account as the server) and RemoteAppTester (`install.cmd` from the
+   `RemoteAppTester-windows-x64-<version>.zip` package) on Windows.
+2. On first start choose **"Receive from a server (VPS)"**. If RemoteAppTester already runs on this
+   computer: **Settings → Working mode → Switch**.
+3. On the server, pair the computer like a phone and copy the link below the QR code:
+
+   ```sh
+   sudo rt p "my-laptop"
+   ```
+
+4. In Windows paste the link (`remoteapptester://pair?…`) and click **Connect**.
+5. If you use Tailscale access rules from `rt acl`, generate them again with this computer and paste
+   them into the Tailscale admin console:
+
+   ```sh
+   sudo rt acl --from my-laptop
+   ```
+
+What Windows does next:
+
+| Project | What happens |
+|---|---|
+| Web page / web app | "Open in browser" starts the preview on the server and opens the page in the default browser. When the agent finishes (`rt sg --build`), the page opens by itself. |
+| Android app | "Build and download" or automatic new versions ("Send new versions to this computer"). The installer goes to an Android emulator or a phone on a USB cable with `adb` when Android Studio / Platform-Tools is installed. |
+| Report a problem | the description and a screenshot go to a file the agent reads on the server |
+
 ## 6. Maintenance
 
 | What | How often | How |

@@ -62,6 +62,23 @@ Tailscale network, and every visit needs a one-time token from an authenticated 
 | Location and camera for the page | the page under test asks for phone data | first a RemoteAppTester dialog showing the page address, then the Android permission (asked only then); the permission is for that page only and is not remembered; the microphone is always refused | done |
 | "Open in Chrome" | the address with the token ends up in Chrome history | the token works only inside the tailnet and only while this preview runs (a new start = a new token) | accepted risk |
 
+## Receive mode on Windows (0.9)
+
+A Windows computer in receive mode connects to a server (e.g. a VPS) like a phone. The principle does
+not change: the server is the only source of commands; the receiver only names project identifiers.
+
+| Change | Risk | Protection / decision | Status |
+|---|---|---|---|
+| A new kind of gRPC client | a weaker channel than on the phone | the same protocol: TLS with the certificate pinned to the fingerprint from the pairing link (a different certificate = connection stopped with a message, no "trust anyway") and HMAC with nonce/timestamp on every request; all RPCs go through one class that always signs | works |
+| Pairing data on the Windows disk | theft of the secret or a swapped certificate fingerprint | address, secret and fingerprint in a single `receiver/server.bin` file protected with DPAPI (Windows account), like the host secrets; the single-use code from the link is swapped for an own secret immediately (`RotateSecret`), then every 30 days; only a successful swap saves the pairing | works |
+| Retrying after rejection | address lockout on the server, log noise | after `unauthenticated` or a changed certificate the app stops retrying and waits for a new pairing or "Reconnect" | works |
+| Local preview tunnel (when the server has no Tailscale HTTPS) | another program on this computer connects to the tunnel; an impostor server | the tunnel listens on loopback only (127.0.0.1 and ::1) on a random port and on the other side accepts ONLY the pairing certificate; the page still needs the preview token (HttpOnly cookie). A local program of the same user could use the tunnel only with the token; the Windows account is the trust boundary | accepted risk |
+| Address with the token in the default browser | token in the browser history | like "Open in Chrome" on the phone: the token works only inside the tailnet and only while this preview runs | accepted risk |
+| APK installer on Windows | a swapped or damaged installer reaches the emulator/phone | downloaded over the same authenticated channel, SHA-256 of the whole file from the last chunk; a mismatch deletes the file; `adb install -r` only from a file that passed the check; installers only in the data folder (the last 3 per project) | works |
+| Opening pages automatically | a page opens without a click after an agent signal | it is the page of the project under test from the server, which the agent can change anyway; the option can be turned off; new tabs only with a separate option (at most every 15 s) | accepted risk |
+| `rt acl --from` | a broader access rule | lets the named device in only on the service port and preview ports, like phones; no `funnel` | works |
+| Single instance in receive mode | another program asks to show the window | a socket on 127.0.0.1:47058 understands only the "show window" request; it runs nothing else | works |
+
 ## Checklist
 
 ### Network and transport

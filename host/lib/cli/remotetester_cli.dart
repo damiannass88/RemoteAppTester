@@ -47,7 +47,7 @@ final _commands = [
   _Command('tunnel', 't', tr('tunnel ["nazwa"]'), tr('paruje telefon; gdy serwer nie działa — uruchamia go tutaj')),
   _Command('pair', 'p', tr('pair ["nazwa"]'), tr('paruje nowy telefon (kod QR + link)')),
   _Command('devices', 'dv', 'devices', tr('lista sparowanych telefonów')),
-  _Command('tailscale-acl', 'acl', tr('tailscale-acl [--with <komputer>]...'), tr('reguły dostępu Tailscale (JSON) dla telefonów')),
+  _Command('tailscale-acl', 'acl', tr('tailscale-acl [--with <komputer>]... [--from <komputer>]...'), tr('reguły dostępu Tailscale (JSON) dla telefonów')),
   _Command('revoke', 'rv', tr('revoke <device_id>'), tr('odwołuje jeden telefon')),
   _Command('projects', 'ls', 'projects', tr('projekty RemoteAppTester i ich stan')),
   _Command('add', 'a', tr('add [folder] [--name "nazwa"]'), tr('przypisuje folder (wykrywa komendy, tworzy REMOTEAPPTESTER.md)')),
@@ -364,12 +364,17 @@ int _devices() {
   return 0;
 }
 
-/// Polityka dostępu dla panelu Tailscale: wszystkie telefony z sieci → ten komputer
-/// (i komputery z `--with`), tylko na porcie RemoteAppTestera. JSON na stdout, wskazówki na stderr.
+/// Polityka dostępu dla panelu Tailscale: wszystkie telefony z sieci (i komputery w trybie
+/// odbioru z `--from`) → ten komputer (i komputery z `--with`), tylko na portach
+/// RemoteAppTestera. JSON na stdout, wskazówki na stderr.
 Future<int> _tailscaleAcl(List<String> args) async {
   final extra = <String>[];
   for (String? name; (name = _takeOption(args, '--with')) != null;) {
     extra.add(name!);
+  }
+  final receivers = <String>[];
+  for (String? name; (name = _takeOption(args, '--from')) != null;) {
+    receivers.add(name!);
   }
   final Tailnet tailnet;
   try {
@@ -378,16 +383,27 @@ Future<int> _tailscaleAcl(List<String> args) async {
     stderr.writeln(e.message);
     return 1;
   }
+  TailnetDevice? find(String name) =>
+      tailnet.peers.where((d) => d.name.toLowerCase() == name.toLowerCase() || d.ip == name).firstOrNull;
   final computers = [tailnet.self];
   for (final name in extra) {
-    final match = tailnet.peers.where((d) => d.name.toLowerCase() == name.toLowerCase() || d.ip == name).firstOrNull;
+    final match = find(name);
     if (match == null) {
       stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, tailnet.computers.map((d) => d.name).join(', ')]));
       return 64;
     }
     computers.add(match);
   }
-  final phones = tailnet.phones;
+  // Komputery w trybie odbioru (aplikacja Windows) łączą się jak telefony.
+  final phones = [...tailnet.phones];
+  for (final name in receivers) {
+    final match = find(name);
+    if (match == null) {
+      stderr.writeln(tr('Nie ma takiego urządzenia w Tailscale: {0}. Dostępne komputery: {1}', [name, tailnet.computers.map((d) => d.name).join(', ')]));
+      return 64;
+    }
+    if (!phones.contains(match)) phones.add(match);
+  }
   final config = HostConfig.load(hostConfigPath);
   final port = config.listenPort;
   stdout.writeln(buildTailscalePolicy(phones: phones, computers: computers, port: port, previewPorts: config.preview.portRange));
@@ -400,7 +416,8 @@ Future<int> _tailscaleAcl(List<String> args) async {
       config.preview.portRange,
     ]))
     ..writeln(tr('Wklej w panelu Tailscale: Access controls → JSON editor. To zastępuje całą politykę — inne reguły dopisz ręcznie.'))
-    ..writeln(tr('RemoteAppTester działa też na innym komputerze? Dodaj go: rt acl --with <nazwa>'));
+    ..writeln(tr('RemoteAppTester działa też na innym komputerze? Dodaj go: rt acl --with <nazwa>'))
+    ..writeln(tr('Komputer z Windows w trybie odbioru (łączy się jak telefon)? Dodaj go: rt acl --from <nazwa>'));
   if (phones.isEmpty) stderr.writeln(tr('Brak telefonów w Tailscale — zaloguj Tailscale na telefonie tym samym kontem.'));
   return 0;
 }

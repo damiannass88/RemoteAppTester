@@ -4,6 +4,63 @@
 
 Wcześniejsze wersje: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
+## 0.9.0 — tryb odbioru w Windows: komputer łączy się z VPS jak telefon
+
+Zawiera też nową ikonę z 0.8.1 (ta wersja nie była osobno publikowana).
+
+**Aktualizacja** (dane, przypisane projekty i sparowane telefony zostają):
+
+- Linux / VPS, jedno polecenie:
+  ```sh
+  curl -fsSLO https://github.com/damiannass88/RemoteAppTester/releases/download/v0.9.0/RemoteAppTester-linux-0.9.0.tar.gz && tar xzf RemoteAppTester-linux-0.9.0.tar.gz && sudo bash RemoteAppTester-linux-0.9.0/install.sh --no-pair
+  ```
+- Windows: rozpakuj nową paczkę i uruchom `install.cmd`. Dotychczasowa instalacja zostaje w trybie
+  „Ten komputer buduje aplikacje”, a tryb odbioru włączysz w **Ustawienia → Tryb pracy**.
+- Telefon: zainstaluj nowy plik `.apk` na poprzedni (ten sam klucz podpisu, bez odinstalowywania).
+
+### Nowe funkcje
+
+1. **Wybór trybu pracy w aplikacji Windows.** Przy pierwszym uruchomieniu (i w Ustawieniach → Tryb
+   pracy) wybierasz:
+   - **Ten komputer buduje aplikacje** (jak dotąd): projekty, buildy, serwer dla telefonów, `rt b`;
+   - **Odbiór z serwera (VPS)**: projekty i agent AI są na serwerze, a Windows łączy się z nim jak
+     telefon.
+
+   Przełączenie uruchamia aplikację ponownie. Dane obu trybów zostają, więc można wracać.
+2. **Tryb odbioru: Windows łączy się z serwerem i otwiera testowane aplikacje.**
+   - **Parowanie** jak telefonu: na serwerze `sudo rt p "nazwa-komputera"`, a w Windows wklejasz
+     link `remoteapptester://pair?…`. Komputer od razu wymienia jednorazowy kod na własny sekret.
+     Dane parowania (adres, sekret, odcisk certyfikatu) są w pliku zaszyfrowanym DPAPI.
+   - **Aplikacje web:** „Otwórz w przeglądarce” uruchamia podgląd na serwerze i otwiera stronę
+     w domyślnej przeglądarce Windows. Z HTTPS Tailscale (0.8) to zwykły adres
+     `https://serwer.tailnet.ts.net:port`. Bez niego strona idzie przez **lokalny tunel**
+     `http://localhost:<port>`, który sprawdza certyfikat serwera odciskiem z parowania (jak WebView
+     na telefonie), więc przeglądarka nie pokazuje ostrzeżenia.
+   - **Gdy agent AI zgłosi zmiany** (`rt sg`), strona aplikacji web otwiera się sama (opcja,
+     domyślnie włączona). Przy zmianach na już otwartej stronie słychać dźwięk i pojawia się
+     „odśwież (F5)”. Do wyboru jest też nowa karta po każdej zmianie. Komputer z otwartą stroną agent
+     widzi w `rt st` jako oglądający.
+   - **Zgłoś problem agentowi:** opis i opcjonalny zrzut ekranu (PNG/JPEG do 6 MB) trafiają do
+     `.remoteapptester-feedback.md` w folderze projektu na serwerze.
+   - **Aplikacje Android:** „Zbuduj i pobierz” (gdy projekt pozwala budować z telefonu), log builda
+     na żywo, „Pobierz ostatnią wersję” i przełącznik „Wysyłaj nowe wersje na ten komputer”. Instalka
+     jest sprawdzana sumą SHA-256, a potem **instalowana przez adb** w emulatorze Androida albo na
+     telefonie na kablu USB, jeśli są adb i urządzenie (adb z Android Studio / Platform-Tools jest
+     wykrywane samo). Bez nich instalka czeka w folderze („Pokaż w folderze”).
+   - Pasek stanu pokazuje połączenie z serwerem, otwarte strony, odbiór nowych wersji i urządzenie adb.
+     Po odrzuceniu parowania albo zmianie certyfikatu aplikacja przestaje ponawiać i prosi o ponowne
+     parowanie, zamiast blokować się na serwerze.
+   - Autostart przy logowaniu działa też w trybie odbioru: aplikacja startuje schowana w zasobniku
+     i od razu łączy się z serwerem.
+3. **`rt acl --from <komputer>`:** reguły dostępu Tailscale wpuszczają komputer w trybie odbioru tak
+   jak telefony (port usługi i porty podglądu). Bez reguł ACL z RemoteAppTestera nic nie trzeba robić.
+
+### Bezpieczeństwo
+
+Ocena w [docs/SECURITY.md](docs/SECURITY.md#tryb-odbioru-w-windows-09). W skrócie: ten sam kanał co
+telefon (TLS z przypiętym certyfikatem + HMAC na każdym żądaniu), sekret w DPAPI, a tunel podglądu
+słucha tylko na pętli zwrotnej i przyjmuje wyłącznie certyfikat z parowania.
+
 ## 0.8.1 — nowa ikona
 
 **Aktualizacja** (dane, przypisane projekty i sparowane telefony zostają):

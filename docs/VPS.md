@@ -143,6 +143,37 @@ Konfigurację agenta (np. Claude Code z Remote Control) przeprowadzi
 **Nigdy nie dawaj kontu agenta `sudo`** i nie zapisuj w jego folderze haseł, kluczy
 podpisu produkcyjnego ani tokenów do ważnych kont.
 
+## 5a. Testowanie na komputerze z Windows (tryb odbioru, od 0.9)
+
+Aplikacje z serwera możesz testować nie tylko na telefonie, ale też na komputerze z Windows. Przydaje
+się to przy stronach (duży ekran, narzędzia przeglądarki) i aplikacjach Android w emulatorze.
+
+1. Zainstaluj na Windows Tailscale (to samo konto co serwer) i RemoteAppTester (`install.cmd` z paczki
+   `RemoteAppTester-windows-x64-<wersja>.zip`).
+2. Przy pierwszym uruchomieniu wybierz **„Odbiór z serwera (VPS)”**. Jeśli RemoteAppTester już działa
+   na tym komputerze: **Ustawienia → Tryb pracy → Przełącz**.
+3. Na serwerze sparuj komputer jak telefon i skopiuj link spod kodu QR:
+
+   ```sh
+   sudo rt p "moj-laptop"
+   ```
+
+4. W Windows wklej link (`remoteapptester://pair?…`) i kliknij **Połącz**.
+5. Jeśli używasz reguł dostępu Tailscale z `rt acl`, wygeneruj je od nowa z tym komputerem i wklej
+   w panelu Tailscale:
+
+   ```sh
+   sudo rt acl --from moj-laptop
+   ```
+
+Co dalej robi Windows:
+
+| Projekt | Co się dzieje |
+|---|---|
+| Strona / aplikacja web | „Otwórz w przeglądarce” uruchamia podgląd na serwerze i otwiera stronę w domyślnej przeglądarce. Gdy agent zakończy pracę (`rt sg --build`), strona otwiera się sama. |
+| Aplikacja Android | „Zbuduj i pobierz” albo automatyczne nowe wersje („Wysyłaj nowe wersje na ten komputer”). Instalka trafia do emulatora Androida albo telefonu na kablu przez `adb`, jeśli jest Android Studio / Platform-Tools. |
+| Zgłoś problem | opis i zrzut ekranu trafiają do pliku, który czyta agent na serwerze |
+
 ## 6. Utrzymanie
 
 | Co | Jak często | Jak |
